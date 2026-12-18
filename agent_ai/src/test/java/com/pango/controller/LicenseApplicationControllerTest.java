@@ -36,9 +36,18 @@ class LicenseApplicationControllerTest {
         assertEquals(42L,saved.getValue().getUserinfoId());
         assertTrue(saved.getValue().getOwnerVerified()); assertTrue(saved.getValue().getOfficialSubmitted());
     }
+    @Test void organizationRejectsPersonalEmailProviders() throws Exception {
+        when(portal.requireMember("Bearer member")).thenReturn(42L);
+        for (String domain : new String[]{"qq.com", "foxmail.com", "163.com", "126.com", "yeah.net", "188.com", "mail.QQ.COM"}) {
+            mvc.perform(post("/license/application/submit").header("Authorization","Bearer member")
+                    .contentType("application/json").content(body.replace("example.com", domain)))
+                    .andExpect(jsonPath("$.code").value(4001));
+        }
+        verifyNoInteractions(applications);
+    }
     @Test void personalEmailRequiresContactAndServerRequiresPositiveInteger() throws Exception {
         when(portal.requireMember("Bearer member")).thenReturn(42L);
-        String personal = body.replace("ORGANIZATION", "PERSONAL");
+        String personal = body.replace("ORGANIZATION", "PERSONAL").replace("example.com", "qq.com");
         String server = body.replace("STANDALONE", "SERVER");
         for (String invalid : new String[]{personal, server, server.replace("{", "{\"maxUsers\":0,"), server.replace("{", "{\"maxUsers\":1.5,"), body.replace("\"emailType\":\"ORGANIZATION\",", "")}) {
             mvc.perform(post("/license/application/submit").header("Authorization","Bearer member").contentType("application/json").content(invalid)).andExpect(jsonPath("$.code").value(4001));

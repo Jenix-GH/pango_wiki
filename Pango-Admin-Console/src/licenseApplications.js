@@ -135,7 +135,7 @@ export async function renderLicenseApplications(content,request,openDelivery){
   }
   function showApplication(row){
     const {body}=dialog(`申请详情 · #${row.id}`)
-    const fields=[['申请人姓名',row.applicant_name],['公司或学校',row.company_name],['邮箱类型',row.email_type==='PERSONAL'?'个人邮箱':row.email_type==='ORGANIZATION'?'公司或学校邮箱':'未填写'],['联系邮箱',row.email],['联系电话',row.phone],['联系地址',row.address],['FAE 或渠道负责人',row.contact_person||'未填写'],['操作系统',row.operating_system],['软件版本',row.software_version],['授权类型',row.license_type==='SERVER'?'服务器版（浮点）':'单机版'],['最大支持人数',row.license_type==='SERVER'?(row.max_users??'未填写'):'不适用'],['使用时长',`${row.duration_years}年`],['MAC 地址',row.mac_address],['官网已提交',row.official_submitted==null?'未记录':Number(row.official_submitted)===1?'是':'否']]
+    const fields=[['申请人姓名',row.applicant_name],['公司或学校',row.company_name],['邮箱类型',row.email_type==='PERSONAL'?'个人邮箱':row.email_type==='ORGANIZATION'?'公司或学校邮箱':'未填写'],['联系邮箱',row.email],['联系电话',row.phone],['联系地址',row.address],['FAE 负责人或渠道商',row.contact_person||'未填写'],['操作系统',row.operating_system],['软件版本',row.software_version],['授权类型',row.license_type==='SERVER'?'服务器版（浮点）':'单机版'],['最大支持人数',row.license_type==='SERVER'?(row.max_users??'未填写'):'不适用'],['使用时长',`${row.duration_years}年`],['MAC 地址',row.mac_address],['官网已提交',row.official_submitted==null?'未记录':Number(row.official_submitted)===1?'是':'否']]
     for(const [label,value] of fields)body.append(el('p',`${label}：${value??'未填写'}`))
   }
   async function showHistory(row){

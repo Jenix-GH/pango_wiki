@@ -138,5 +138,5 @@ test('FAE HTML and CSV include email type contact name and requested server capa
  assert.match(message.text,/邮箱类型：个人邮箱/);assert.match(message.text,/最大支持人数：12/)
  const csv=Buffer.from(message.attachments[0].base64,'base64').toString();assert.ok(csv.includes('王工<script>'))
  assert.ok(message.html.includes('王工&lt;script&gt;'));assert.ok(!message.html.includes('王工<script>'))
- assert.ok(message.html.includes('最大支持人数'));assert.ok(csv.includes('FAE 或渠道负责人'))
+ assert.ok(message.html.includes('最大支持人数'));assert.ok(csv.includes('FAE 负责人或渠道商'))
 })

@@ -37,9 +37,6 @@ interface ApiResponse {
 interface StoredUserInfo {
   id?: number
   userType?: string
-  nickName?: string
-  companyName?: string
-  mailAddress?: string
   phoneNumber?: string
 }
 
@@ -60,16 +57,20 @@ const emptyForm = (): LicenseForm => ({
   address: '',
 })
 
-/** 表单初始状态：手填字段留空，申请人信息由登录账号带入。提交成功后复位到该状态。 */
+/** 姓名、公司或学校和联系邮箱保持为空；电话按需带入。提交成功后复位到该状态。 */
 const initialForm = (user: StoredUserInfo = {}): LicenseForm => ({
   ...emptyForm(),
-  applicantName: user.nickName || '',
-  companyName: user.companyName || '',
-  email: user.mailAddress || '',
   phone: user.phoneNumber || '',
 })
 
 const readStoredUser = (): StoredUserInfo => (wx.getStorageSync('userInfo') || {}) as StoredUserInfo
+
+const PERSONAL_EMAIL_DOMAINS = ['qq.com', 'foxmail.com', '163.com', '126.com', 'yeah.net', '188.com']
+
+function isPersonalEmail(email: string): boolean {
+  const domain = email.trim().toLowerCase().split('@').pop() || ''
+  return PERSONAL_EMAIL_DOMAINS.some(provider => domain === provider || domain.endsWith(`.${provider}`))
+}
 
 Page({
   data: {
@@ -110,12 +111,8 @@ Page({
     const user = readStoredUser()
     const loggedIn = Boolean(user.id && user.userType !== 'GUEST' && wx.getStorageSync('pangoAccessToken'))
     const current = this.data.form
-    const prefill = initialForm(user)
     this.setData({ loggedIn, form: { ...current,
-      applicantName: current.applicantName || prefill.applicantName,
-      companyName: current.companyName || prefill.companyName,
-      email: current.email || prefill.email,
-      phone: current.phone || prefill.phone,
+      phone: current.phone || user.phoneNumber || '',
     } })
   },
 
@@ -192,8 +189,12 @@ Page({
       this.setData({ error: '请输入正确的邮箱地址', success: '' })
       return
     }
+    if (form.emailType === 'ORGANIZATION' && isPersonalEmail(form.email)) {
+      this.setData({ error: '公司或学校邮箱不能使用 QQ 邮箱、Foxmail 或网易个人邮箱，请更换邮箱类型或填写单位邮箱', success: '' })
+      return
+    }
     if (form.emailType === 'PERSONAL' && !form.contactPerson.trim()) {
-      this.setData({ error: '请填写 FAE负责人或渠道商姓名', success: '' }); return
+      this.setData({ error: '请填写 FAE 负责人或渠道商姓名', success: '' }); return
     }
     if (form.licenseType === 'SERVER' && (!/^[1-9]\d*$/.test(form.maxUsers) || Number(form.maxUsers) > 2147483647)) {
       this.setData({ error: '最大支持人数必须为有效正整数', success: '' }); return

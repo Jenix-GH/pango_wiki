@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import java.util.Arrays;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/license/application")
@@ -65,9 +66,12 @@ public class ControllerLicenseApplication {
         if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) throw new MyException("邮箱格式不正确");
         application.setEmail(email);
         application.setEmailType(option(application.getEmailType(), "邮箱类型", "ORGANIZATION", "PERSONAL"));
+        if ("ORGANIZATION".equals(application.getEmailType()) && isPersonalEmail(email)) {
+            throw new MyException("公司或学校邮箱不能使用 QQ 邮箱、Foxmail 或网易个人邮箱，请更换邮箱类型或填写单位邮箱");
+        }
         String contact = application.getContactPerson() == null ? "" : application.getContactPerson().trim();
-        if ("PERSONAL".equals(application.getEmailType())) contact = required(contact, "FAE 或渠道负责人", 100);
-        if (contact.length() > 100) throw new MyException("FAE 或渠道负责人长度超过限制");
+        if ("PERSONAL".equals(application.getEmailType())) contact = required(contact, "FAE 负责人或渠道商", 100);
+        if (contact.length() > 100) throw new MyException("FAE 负责人或渠道商长度超过限制");
         application.setContactPerson(contact.isEmpty() ? null : contact);
         if ("SERVER".equals(application.getLicenseType())) {
             if (application.getMaxUsers() == null || application.getMaxUsers() < 1) throw new MyException("最大支持人数必须为正整数");
@@ -88,5 +92,11 @@ public class ControllerLicenseApplication {
         String result = value.trim();
         if (result.length() > maxLength) throw new MyException(label + "长度超过限制");
         return result;
+    }
+
+    private boolean isPersonalEmail(String email) {
+        String domain = email.substring(email.lastIndexOf('@') + 1).toLowerCase(Locale.ROOT);
+        return Arrays.asList("qq.com", "foxmail.com", "163.com", "126.com", "yeah.net", "188.com")
+                .stream().anyMatch(provider -> domain.equals(provider) || domain.endsWith("." + provider));
     }
 }

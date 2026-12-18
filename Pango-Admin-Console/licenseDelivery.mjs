@@ -356,7 +356,7 @@ function csvCell(value) {
   return `"${text.replaceAll('"','""')}"`
 }
 export function digestMessage(rows, exceptions, date, recipient) {
-  const columns = [['id','申请编号'],['dotime','申请时间'],['applicant_name','申请人'],['company_name','公司或学校'],['operating_system','操作系统'],['software_version','软件版本'],['license_type','授权类型'],['duration_years','使用年限（年）'],['mac_address','MAC 地址'],['email','电子邮箱'],['phone','联系电话'],['address','地址'],['official_submitted','是否已在官网提交'],['email_type','邮箱类型'],['contact_person','FAE 或渠道负责人'],['max_users','最大支持人数']]
+  const columns = [['id','申请编号'],['dotime','申请时间'],['applicant_name','申请人'],['company_name','公司或学校'],['operating_system','操作系统'],['software_version','软件版本'],['license_type','授权类型'],['duration_years','使用年限（年）'],['mac_address','MAC 地址'],['email','电子邮箱'],['phone','联系电话'],['address','地址'],['official_submitted','是否已在官网提交'],['email_type','邮箱类型'],['contact_person','FAE 负责人或渠道商'],['max_users','最大支持人数']]
   const value=(row,key)=>key==='official_submitted'?(row[key]==null?'未记录':Number(row[key])===1?'是':'否'):key==='email_type'?(row[key]==='PERSONAL'?'个人邮箱':row[key]==='ORGANIZATION'?'公司或学校邮箱':'未填写'):key==='max_users'?(row.license_type==='SERVER'?(row[key]??'未填写'):'不适用'):key==='contact_person'?(row[key]||'未填写'):(row[key]??'')
   const csv = '\ufeff' + [columns.map(([,label]) => csvCell(label)).join(','),...rows.map(row => columns.map(([key])=>csvCell(value(row,key))).join(','))].join('\r\n')
   const details=rows.flatMap(row=>[`#${row.id} | ${row.company_name||''} | ${row.applicant_name||''} | ${row.mac_address||''}`,...columns.map(([key,label])=>`${label}：${value(row,key)}`),''])
