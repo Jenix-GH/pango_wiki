@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { LicenseApplicationPayload, UserInfo } from '../api/types'
 import TopBar from '../components/TopBar'
@@ -31,9 +31,18 @@ const createInitialForm = (user: UserInfo | null): LicenseApplicationPayload => 
 })
 
 export default function LicenseApplicationPage() {
+  const [params] = useSearchParams()
+  const source = params.get('source')
+  const { user } = useAuth()
+  return <LicenseForm key={source === null ? 'new' : `${source}-${user?.id}`} source={source} />
+}
+
+function LicenseForm({ source }: { source: string | null }) {
   const navigate = useNavigate()
+  const [mode, setMode] = useState<'edit' | 'retry' | null>(null)
   const { user, loading, logout } = useAuth()
   const [form, setForm] = useState<LicenseApplicationPayload>(() => {
+    if (source !== null) return createInitialForm(user)
     try {
       const raw = sessionStorage.getItem('pango_license_draft')
       if (raw) {
@@ -48,13 +57,35 @@ export default function LicenseApplicationPage() {
   const [success, setSuccess] = useState('')
 
   useEffect(() => {
+    if (source !== null) return
     sessionStorage.removeItem('pango_license_draft')
     if (user) setForm(previous => ({ ...previous,
       phone: previous.phone || user.phoneNumber || '',
     }))
-  }, [user])
+  }, [user, source])
+
+  useEffect(() => {
+    if (source === null || !user) return
+    let active = true
+    api.getEditableLicense(Number(source)).then(({ code, data, message }) => {
+      if (!active) return
+      if (code !== 2000 || !data || ![0, 3].includes(data.status)) {
+        setError(message || '申请不可修改')
+        return
+      }
+      const initial = createInitialForm(user)
+      const values = Object.keys(initial).map(key => [key, data[key as keyof LicenseApplicationPayload] ?? initial[key as keyof LicenseApplicationPayload]])
+      setForm({ ...initial, ...Object.fromEntries(values) })
+      setMode(data.status === 0 ? 'edit' : 'retry')
+    }).catch(() => { if (active) setError('读取申请失败，请返回列表重试') })
+    return () => { active = false }
+  }, [source, user?.id])
 
   const goLogin = () => {
+    if (source !== null) {
+      navigate('/login?returnTo=/my-licenses')
+      return
+    }
     sessionStorage.setItem('pango_license_draft', JSON.stringify({ form, savedAt: Date.now() }))
     navigate('/login?returnTo=/license-application')
   }
@@ -95,9 +126,10 @@ export default function LicenseApplicationPage() {
         contactPerson: form.contactPerson.trim(),
         maxUsers: form.licenseType === 'SERVER' ? form.maxUsers : null,
         macAddress: form.macAddress.toUpperCase(),
-      })
+      }, mode === 'edit' ? Number(source) : undefined)
       if (response.code === 401) { logout(); goLogin(); return }
       if (response.code !== 2000) throw new Error(response.message || '提交失败')
+      if (mode) { navigate('/my-licenses', { replace: true }); return }
       setForm(createInitialForm(user))
       setSuccess('申请已提交，我们将在审核后与您联系')
     } catch (submitError) {
@@ -105,6 +137,13 @@ export default function LicenseApplicationPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (source !== null && !mode) {
+    return <main className="license-main"><section className="license-card">
+      <p role="status">{error || (!loading && !user ? '请先登录' : '正在读取申请…')}</p>
+      <button onClick={() => navigate('/my-licenses')}>返回我的申请</button>
+    </section></main>
   }
 
   return (
@@ -121,7 +160,7 @@ export default function LicenseApplicationPage() {
         <section className="license-card">
           <div className="license-heading">
             <span>软件授权服务</span>
-            <h1>PDS License 申请</h1>
+            <h1>{mode === 'edit' ? '修改 License 申请' : mode === 'retry' ? '重新申请 License' : 'PDS License 申请'}</h1>
             <p>请准确填写软件运行环境和申请人信息，我们将在审核后与您联系。</p>
           </div>
           <div className="license-portal-links"><button type="button" onClick={() => navigate('/my-licenses')}>查看我的 License 申请</button></div>
@@ -175,7 +214,7 @@ export default function LicenseApplicationPage() {
             </fieldset>
             {error ? <div className="license-message error" role="alert">{error}</div> : null}
             {success ? <div className="license-message success">{success}</div> : null}
-            <div className="license-actions"><span className="license-field-help">带 <span className="license-required">*</span> 的项目为必填项</span><button type="submit" disabled={submitting || loading} formNoValidate={!user}>{submitting ? '提交中…' : user ? '提交申请' : '登录后提交申请'}</button></div>
+            <div className="license-actions"><span className="license-field-help">带 <span className="license-required">*</span> 的项目为必填项</span><button type="submit" disabled={submitting || loading} formNoValidate={!user}>{submitting ? '提交中…' : mode === 'edit' ? '保存修改' : mode === 'retry' ? '重新提交' : user ? '提交申请' : '登录后提交申请'}</button></div>
           </form>
         </section>
       </main>

@@ -7,7 +7,7 @@ interface LicenseRecord {
   status: number; rejectionReason: string | null; mail?: { state: string; label: string; note: string }
 }
 interface LicensePage { records: LicenseRecord[]; total: number; page: number; pageSize: number }
-const statusNames = ['待处理', '处理中', '已处理', '已拒绝']
+const statusNames = ['待处理', '处理中', '已处理', '已拒绝', '已撤回']
 Page({
   data: {
     records: [] as Array<LicenseRecord & { statusLabel: string; dateLabel: string; officialLabel: string }>,
@@ -23,6 +23,26 @@ Page({
   onUnload() { this.visible = false; this.requestVersion++; this.stopPolling() },
   login() { wx.navigateTo({ url: '/pages/license-login/license-login' }) },
   apply() { wx.switchTab({ url: '/pages/license/license' }) },
+  edit(event: WechatMiniprogram.TouchEvent) {
+    wx.navigateTo({ url: `/pages/license-edit/license-edit?id=${event.currentTarget.dataset.id}` })
+  },
+  withdraw(event: WechatMiniprogram.TouchEvent) {
+    const id = event.currentTarget.dataset.id
+    const token = wx.getStorageSync('pangoAccessToken')
+    wx.showModal({
+      title: '撤回申请', content: '确认撤回这份申请？撤回后可重新申请。',
+      success: ({ confirm }) => {
+        if (!confirm || token !== wx.getStorageSync('pangoAccessToken')) return
+        wx.request<{ code: number; message?: string }>({
+          url: `${app.globalData.baseHost}/license/application/${id}/withdraw`,
+          method: 'POST', header: { Authorization: `Bearer ${token}` },
+          success: ({ data }) => wx.showToast({ title: data.code === 2000 ? '已撤回' : data.message || '撤回失败', icon: 'none' }),
+          fail: () => wx.showToast({ title: '撤回失败，请刷新核对', icon: 'none' }),
+          complete: () => this.load(),
+        })
+      },
+    })
+  },
   refresh() { this.setData({ page: 1 }); this.load() },
   previous() { if (this.data.page > 1) { this.setData({ page: this.data.page - 1 }); this.load() } },
   next() { if (this.data.page < this.data.pages) { this.setData({ page: this.data.page + 1 }); this.load() } },

@@ -25,6 +25,7 @@ export const ENDPOINTS = {
   updateUserInfo: `${DB_HOST}/userinfo/doUpdate`,
   guestUser: `${DB_HOST}/userinfo/guest`,
   feedbackSubmit: `${DB_HOST}/feedback/submit`,
+  licenseApplications: `${DB_HOST}/license/application`,
   licenseApplicationSubmit: `${DB_HOST}/license/application/submit`,
   licenseApplicationsMine: `${DB_HOST}/license/application/mine`,
   analyticsTrack: `${DB_HOST}/analytics/track`,

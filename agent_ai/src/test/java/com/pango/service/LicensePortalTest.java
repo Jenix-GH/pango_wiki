@@ -9,6 +9,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class LicensePortalTest {
+    @Test void processingKeepsMailFailureWithoutContactPrompt() {
+        java.util.Map<String,Object> row = new java.util.HashMap<>();
+        row.put("status", 1);
+        row.put("mail_state", "unknown");
+        java.util.Map<String,String> mail = ReflectionTestUtils.invokeMethod(new ServiceLicensePortal(), "memberMail", row);
+        assertEquals("unknown", mail.get("state"));
+        assertEquals("申请正在处理中。", mail.get("note"));
+    }
+
     @Test void rejectsGuestsAndInvalidSessions() {
         ServiceAuth auth = mock(ServiceAuth.class);
         ServiceLicensePortal portal = new ServiceLicensePortal();

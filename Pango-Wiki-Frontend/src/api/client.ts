@@ -118,8 +118,13 @@ export const api = {
   submitFeedback: (data: FeedbackPayload) =>
     post<{ id: number; status: number }>(ENDPOINTS.feedbackSubmit, data),
 
-  submitLicenseApplication: (data: LicenseApplicationPayload) =>
-    post<{ id: number; status: number }>(ENDPOINTS.licenseApplicationSubmit, data),
+  getEditableLicense: (id: number) =>
+    get<LicenseApplicationPayload & { status: number }>(`${ENDPOINTS.licenseApplications}/${id}/editable`),
+
+  withdrawLicense: (id: number) => post<boolean>(`${ENDPOINTS.licenseApplications}/${id}/withdraw`),
+
+  submitLicenseApplication: (data: LicenseApplicationPayload, editId?: number) =>
+    post<{ id: number; status: number }>(editId ? `${ENDPOINTS.licenseApplicationSubmit}?editId=${editId}` : ENDPOINTS.licenseApplicationSubmit, data),
 
   getMyLicenses: (page = 1) => get<MyLicensePage>(`${ENDPOINTS.licenseApplicationsMine}?page=${page}`),
 

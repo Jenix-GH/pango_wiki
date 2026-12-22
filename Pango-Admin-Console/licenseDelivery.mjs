@@ -83,7 +83,7 @@ export async function setMailCc(pool,kind,id,body,actor){
       if(String(record.updated_at)!==body.expectedUpdatedAt)throw problem('记录已变化，请刷新核对后保存抄送',409)
       const applicationId=record.application_id
       const [[row]]=await db.query('SELECT * FROM dto_license_application WHERE id=? FOR UPDATE',[applicationId])
-      if(!row||!validEmail(row.email)||(kind==='file'?Number(row.status)===3:Number(row.status)!==3))throw problem('请先核对匹配申请、申请状态和收件邮箱',409)
+      if(!row||!validEmail(row.email)||(kind==='file'?![0,1,2].includes(Number(row.status)):Number(row.status)!==3))throw problem('请先核对匹配申请、申请状态和收件邮箱',409)
       const [[mail]]=await db.query('SELECT state FROM dto_license_mail WHERE dedupe_key=?',[`${kind==='file'?'customer':'rejection'}:${applicationId}`])
       if(mail&&['accepted','sending','unknown'].includes(mail.state))throw problem('邮件已发出或结果待核查，不能修改抄送',409)
       const cc=normalizeCc(body.cc,row.email)
@@ -694,7 +694,7 @@ export async function runApplicationStep(pool,sender,{applicationId,action,expec
       await audit(db,null,actor,'manual-notify-fae',`申请 #${id}: ${result.state}`)
       return result
     }
-    if(Number(row.status)===3)throw problem('已拒绝申请不能发放 License',409)
+    if(![0,1,2].includes(Number(row.status)))throw problem('已拒绝或已撤回申请不能发放 License',409)
     const [[mail]]=await db.query("SELECT state FROM dto_license_mail WHERE dedupe_key=?",[`customer:${id}`])
     if(mail?.state==='accepted')return {state:'skipped',detail:'该申请已成功发放，本次未重复发送'}
     if(mail&&mail.state!=='failed')throw problem('发放记录正在处理或需核查，本次不重发',409)
@@ -727,7 +727,7 @@ export async function listApplications(pool,params,{workflowEnabled=true}={}) {
   const status=params.get('status')||''
   const dates=dateConditions(params,'a.dotime')
   const conditions=[...dates.conditions],args=[...dates.args]
-  if(status!==''){validateApplicationStatus(status);conditions.push('a.status=?');args.push(Number(status))}
+  if(status!==''){if(String(status)!=='4')validateApplicationStatus(status);conditions.push('a.status=?');args.push(Number(status))}
   const where=conditions.length?`WHERE ${conditions.join(' AND ')}`:''
   const [[count]]=await pool.query(`SELECT COUNT(*) total FROM dto_license_application a ${where}`,args)
   const rejectionColumns=workflowEnabled?',r.reason rejection_reason,r.state rejection_mail_state,r.detail rejection_mail_detail,r.created_at rejected_at':',NULL rejection_reason,NULL rejection_mail_state,NULL rejection_mail_detail,NULL rejected_at'
@@ -753,6 +753,7 @@ export async function rejectApplication(pool,id,reason,actor,expectedStatus){
     try{
       const [[row]]=await db.query('SELECT * FROM dto_license_application WHERE id=? FOR UPDATE',[id])
       if(!row)throw problem('申请不存在',404)
+      if(Number(row.status)===4)throw problem('申请已撤回',409)
       if(expectedStatus!==undefined&&Number(row.status)!==Number(expectedStatus))throw problem('申请状态已变化，请刷新后再操作',409)
       const [[existing]]=await db.query('SELECT * FROM dto_license_rejection WHERE application_id=?',[id])
       if(existing&&Number(row.status)===3){
@@ -993,6 +994,7 @@ export async function setApplicationStatus(pool,id,body,actor){
     try{
       const [[row]]=await db.query('SELECT * FROM dto_license_application WHERE id=? FOR UPDATE',[id])
       if(!row)throw problem('申请不存在',404)
+      if(Number(row.status)===4)throw problem('申请已撤回',409)
       if(body.expectedStatus!==undefined&&Number(row.status)!==Number(body.expectedStatus))throw problem('申请状态已变化，请刷新后再操作',409)
       if(Number(row.status)===status){await db.commit();return {applicationId:id,status}}
       const [uncertain]=await db.query("SELECT id FROM dto_license_mail WHERE application_id=? AND kind IN ('customer','rejection') AND state IN ('sending','unknown')",[id])

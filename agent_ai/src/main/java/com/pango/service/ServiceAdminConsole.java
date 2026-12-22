@@ -90,7 +90,7 @@ public class ServiceAdminConsole {
     }
 
     public void updateLicenseStatus(long id, int status) {
-        requireUpdated(jdbcTemplate.update("UPDATE dto_license_application SET status=?, uptime=NOW() WHERE id=?", status, id));
+        requireUpdated(jdbcTemplate.update("UPDATE dto_license_application SET status=?, uptime=NOW() WHERE id=? AND status<>4", status, id));
     }
 
     private Map<String, Object> page(String table, String where, List<Object> args, int page,

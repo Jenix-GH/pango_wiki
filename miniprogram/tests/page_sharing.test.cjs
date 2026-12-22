@@ -22,7 +22,9 @@ function page(name, extraGlobalData = {}) {
     navigateBack: options => options.fail(),
     switchTab: options => calls.navigation.push(options.url),
   }
-  const source = fs.readFileSync(path.join(__dirname, '../miniprogram/pages', name, `${name}.ts`), 'utf8')
+  const entry = fs.readFileSync(path.join(__dirname, '../miniprogram/pages', name, `${name}.ts`), 'utf8')
+  const source = entry.replace(/^import .* from ['"].*license-form['"]/m, () =>
+    fs.readFileSync(path.join(__dirname, '../miniprogram/pages/license/license-form.ts'), 'utf8'))
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText

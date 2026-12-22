@@ -12,7 +12,7 @@ async function detail(db,id){
   const mac=normalizeMac(application.mac_address)
   const filename=mac&&['SERVER','STANDALONE'].includes(application.license_type)?`new_pds_${mac.toLowerCase()}${application.license_type==='SERVER'?'_floating':''}.lic`:null
   let blocked=''
-  if(![0,1,2].includes(Number(application.status)))blocked='已拒绝申请不能上传 License，请先在原流程中核对申请状态。'
+  if(![0,1,2].includes(Number(application.status)))blocked='已拒绝或已撤回申请不能上传 License，请先在原流程中核对申请状态。'
   else if(files.some(file=>lockedStates.includes(file.state))||mails.some(mail=>lockedStates.includes(mail.state)))blocked='已有邮件发出、正在发送或结果待核查，不能替换附件；请先核查发送记录。'
   else if(!filename||!validEmail(application.email))blocked='申请的 MAC、授权类型或收件邮箱无效，请先核对申请信息。'
   const version=createHash('sha256').update(JSON.stringify({application:snapshot(application),status:application.status,files,mails})).digest('hex')

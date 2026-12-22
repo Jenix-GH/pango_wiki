@@ -75,6 +75,11 @@ CREATE TABLE `dto_feedback` (
   KEY `idx_feedback_session_id` (`session_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI回答问题反馈';
 
+-- Serialize submissions for a MAC even when no application exists yet.
+CREATE TABLE dto_license_mac_lock (
+  mac_address CHAR(17) CHARACTER SET ascii PRIMARY KEY
+) ENGINE=InnoDB;
+
 CREATE TABLE `dto_license_application` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '申请ID',
   `userinfo_id` bigint DEFAULT NULL COMMENT '关联用户ID，访客申请可为空',
@@ -90,7 +95,7 @@ CREATE TABLE `dto_license_application` (
   `email` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '电子邮箱',
   `phone` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '联系电话',
   `address` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '地址',
-  `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0待处理，1处理中，2已处理，3已拒绝',
+  `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0待处理，1处理中，2已处理，3已拒绝，4已撤回',
   `dotime` datetime NOT NULL COMMENT '创建时间',
   `uptime` datetime NOT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`),

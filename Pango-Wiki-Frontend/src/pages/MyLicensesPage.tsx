@@ -7,7 +7,7 @@ import TopBar from '../components/TopBar'
 import SettingsPanel from '../components/SettingsPanel'
 import './LicenseApplicationPage.css'
 
-const statuses = ['待处理', '处理中', '已处理', '已拒绝']
+const statuses = ['待处理', '处理中', '已处理', '已拒绝', '已撤回']
 
 export default function MyLicensesPage() {
   const navigate = useNavigate()
@@ -19,6 +19,18 @@ export default function MyLicensesPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [needsLogin, setNeedsLogin] = useState(false)
+  const withdraw = async (id: number) => {
+    if (!window.confirm('确认撤回这份申请？撤回后可重新申请。')) return
+    try {
+      const response = await api.withdrawLicense(id)
+      if (response.code !== 2000) throw new Error(response.message || '撤回失败')
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : '撤回失败')
+    } finally {
+      setRevision(value => value + 1)
+    }
+  }
+
   const [settings, setSettings] = useState(false)
 
   useEffect(() => {
@@ -70,6 +82,10 @@ export default function MyLicensesPage() {
             <div className="my-license-title"><h2>{row.softwareVersion}</h2><span className={`license-status status-${row.status}`}>申请进展：{statuses[row.status] || '状态待确认'}</span></div>
             <dl><div><dt>提交时间</dt><dd>{new Date(row.submittedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}</dd></div><div><dt>MAC 地址</dt><dd>{row.macAddress}</dd></div><div><dt>授权信息</dt><dd>{row.operatingSystem} / {row.licenseType} / {row.durationYears}年</dd></div><div><dt>官网已提交</dt><dd>{row.officialSubmitted == null ? '未记录' : row.officialSubmitted ? '是' : '否'}</dd></div><div><dt>邮箱类型</dt><dd>{row.emailType === 'PERSONAL' ? '个人邮箱' : row.emailType === 'ORGANIZATION' ? '公司或学校邮箱' : '未填写'}</dd></div><div><dt>FAE 负责人或渠道商</dt><dd>{row.contactPerson || '未填写'}</dd></div>{row.licenseType === 'SERVER' ? <div><dt>最大支持人数</dt><dd>{row.maxUsers ?? '未填写'}</dd></div> : null}</dl>
             {row.status === 3 ? <p className="license-message error">拒绝理由：{row.rejectionReason || '暂无记录，请联系对接人员'}</p> : null}
+            {(row.status === 0 || row.status === 3) && <div className="license-portal-links">
+              <button onClick={() => navigate(`/license-application?source=${row.id}`)}>{row.status === 0 ? '修改申请' : '修改后重新申请'}</button>
+              {row.status === 0 && <button onClick={() => withdraw(row.id)}>撤回申请</button>}
+            </div>}
             <div className="member-license-mail"><small>邮件状态</small><strong data-state={row.mail?.state}>{row.mail?.label || '暂无邮件发送记录'}</strong><span>{row.mail?.note || '当前没有可核实的客户邮件发送记录。'}</span></div>
           </article>)}</div>
           {data && data.total > data.pageSize ? <div className="license-portal-links"><button disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>上一页</button><span>第 {page} / {Math.ceil(data.total / data.pageSize)} 页</span><button disabled={page * data.pageSize >= data.total || loading} onClick={() => setPage(value => value + 1)}>下一页</button></div> : null}

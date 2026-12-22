@@ -76,6 +76,15 @@ public class ServiceLicensePortal {
 
     private Map<String, String> memberMail(Map<String,Object> row) {
         int progress = number(row.get("status"));
+        if (progress == 4) return message("withdrawn", "申请已撤回", "如有需要，可重新申请。");
+        Map<String, String> mail = mailStatus(row, progress);
+        if (progress == 1 && java.util.Arrays.asList("unknown", "stopped", "refused", "failed").contains(mail.get("state"))) {
+            mail.put("note", "申请正在处理中。");
+        }
+        return mail;
+    }
+
+    private Map<String, String> mailStatus(Map<String,Object> row, int progress) {
         boolean rejection = progress == 3;
         String kind = rejection ? "拒绝说明" : "License";
         String queue = Objects.toString(row.get(rejection ? "rejection_state" : "file_state"), "");

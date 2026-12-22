@@ -22,7 +22,9 @@ function page(name, stored = {}) {
     getFileSystemManager: () => ({ unlink() {}, writeFile(options) { calls.files.push(options); options.success() } }),
     shareFileMessage: options => calls.shares.push(options),
   }
-  const source = fs.readFileSync(path.join(__dirname, '../miniprogram/pages',name,`${name}.ts`),'utf8')
+  const entry = fs.readFileSync(path.join(__dirname, '../miniprogram/pages',name,`${name}.ts`),'utf8')
+  const source = entry.replace(/^import .* from ['"].*license-form['"]/m, () =>
+    fs.readFileSync(path.join(__dirname, '../miniprogram/pages/license/license-form.ts'), 'utf8'))
   const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText
   vm.runInNewContext(compiled,{exports:{},wx,console,setTimeout:fn=>{timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id),getApp:()=>({globalData:{baseHost:'https://test.invalid'}}),Page:value=>{definition=value}})
   const instance = {...definition,data:structuredClone(definition.data),setData(update) {
@@ -128,4 +130,24 @@ test('registered member keeps server license details with email delivery only',(
  const req=calls.requests.pop();assert.equal(req.header.Authorization,'Bearer test-only');assert.ok(req.url.includes('/mine?'))
  req.success({statusCode:200,data:{code:2000,data:{total:1,pageSize:20,records:[{id:1,submittedAt:'2026-10-14T09:00:00+08:00',status:2,licenseType:'SERVER',emailType:'PERSONAL',contactPerson:'王工',maxUsers:12,mail:{state:'sent',label:'License 已发送至邮箱',note:'or***@example.org'}}]}}});req.complete()
  assert.equal(p.data.records[0].maxUsers,12);assert.equal(p.data.records[0].mail.label,'License 已发送至邮箱');p.onUnload()
+})
+
+test('pending edits preserve the id, rejected applications start a new submission', () => {
+  for (const status of [0, 3]) {
+    const { instance: p, calls } = page('license-edit', member)
+    p.onLoad({ id: '8' })
+    p.onShow()
+    const request = calls.requests[0]
+    assert.match(request.url, /8\/editable$/)
+    request.success({ data: { code: 2000, data: {
+      id: 8, status, userinfoId: 42, operatingSystem: 'Linux', durationYears: 2,
+      softwareVersion: 'PDS', macAddress: 'AA-BB-CC-DD-EE-FF', applicantName: 'A',
+      companyName: 'B', email: 'user@example.com', phone: '12345678901', address: 'C',
+    } } })
+    assert.equal(p.data.operatingSystemIndex, 1)
+    assert.equal(p.data.durationIndex, 1)
+    p.submitApplication()
+    assert.equal(calls.requests[1].url, 'https://test.invalid/license/application/submit' + (status === 0 ? '?editId=8' : ''))
+    assert.equal('userinfoId' in calls.requests[1].data, false)
+  }
 })

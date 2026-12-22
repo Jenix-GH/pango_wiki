@@ -44,8 +44,23 @@ public class ControllerLicenseApplication {
                 .body(R.error(410, "个人中心下载已关闭，请通过申请邮箱查收 License。", null));
     }
 
+    @GetMapping("/{id}/editable")
+    public ResponseEntity<R> editable(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                      @PathVariable long id) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store, private")
+                .body(R.ok(serviceLicenseApplication.editable(portal.requireMember(authorization), id, false)));
+    }
+
+    @PostMapping("/{id}/withdraw")
+    public R withdraw(@RequestHeader(value = "Authorization", required = false) String authorization,
+                      @PathVariable long id) {
+        serviceLicenseApplication.withdraw(portal.requireMember(authorization), id);
+        return R.ok(true);
+    }
+
     @PostMapping("/submit")
     public R submit(@RequestHeader(value = "Authorization", required = false) String authorization,
+                    @RequestParam(required = false) Long editId,
                     @RequestBody DtoLicenseApplication application) {
         application.setUserinfoId(portal.requireMember(authorization)).setOwnerVerified(true);
         if (application.getOfficialSubmitted() == null) throw new MyException("请选择是否已在官网提交");
@@ -78,7 +93,7 @@ public class ControllerLicenseApplication {
         } else application.setMaxUsers(null);
         application.setPhone(required(application.getPhone(), "电话", 50));
         application.setAddress(required(application.getAddress(), "地址", 500));
-        return R.ok(serviceLicenseApplication.submit(application));
+        return R.ok(serviceLicenseApplication.submit(application, editId));
     }
 
     private String option(String value, String label, String... options) {

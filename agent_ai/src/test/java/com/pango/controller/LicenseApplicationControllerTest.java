@@ -28,11 +28,24 @@ class LicenseApplicationControllerTest {
         ReflectionTestUtils.setField(controller,"serviceLicenseApplication",applications);
         mvc = standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
+    @Test void editAndWithdrawUseAuthenticatedOwner() throws Exception {
+        when(portal.requireMember("Bearer member")).thenReturn(42L);
+        mvc.perform(get("/license/application/7/editable").header("Authorization","Bearer member"))
+                .andExpect(header().string("Cache-Control", "no-store, private"));
+        verify(applications).editable(42L, 7L, false);
+        mvc.perform(post("/license/application/submit?editId=7").header("Authorization","Bearer member")
+                .contentType("application/json").content(body)).andExpect(jsonPath("$.code").value(2000));
+        verify(applications).submit(argThat(row -> row.getUserinfoId() == 42L), eq(7L));
+        mvc.perform(post("/license/application/7/withdraw").header("Authorization","Bearer member"))
+                .andExpect(jsonPath("$.code").value(2000));
+        verify(applications).withdraw(42L, 7L);
+    }
+
     @Test void submitUsesAuthenticatedOwnerAndAllowsOfficialSubmitted() throws Exception {
         when(portal.requireMember("Bearer member")).thenReturn(42L);
         mvc.perform(post("/license/application/submit").header("Authorization","Bearer member").contentType("application/json").content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(2000));
         ArgumentCaptor<DtoLicenseApplication> saved = ArgumentCaptor.forClass(DtoLicenseApplication.class);
-        verify(applications).submit(saved.capture());
+        verify(applications).submit(saved.capture(), isNull());
         assertEquals(42L,saved.getValue().getUserinfoId());
         assertTrue(saved.getValue().getOwnerVerified()); assertTrue(saved.getValue().getOfficialSubmitted());
     }
@@ -56,13 +69,13 @@ class LicenseApplicationControllerTest {
         String valid = personal.replace("STANDALONE", "SERVER").replace("{", "{\"contactPerson\":\" 王工 \",\"maxUsers\":8,");
         mvc.perform(post("/license/application/submit").header("Authorization","Bearer member").contentType("application/json").content(valid)).andExpect(jsonPath("$.code").value(2000));
         ArgumentCaptor<DtoLicenseApplication> saved = ArgumentCaptor.forClass(DtoLicenseApplication.class);
-        verify(applications).submit(saved.capture());
+        verify(applications).submit(saved.capture(), isNull());
         assertEquals("王工",saved.getValue().getContactPerson());assertEquals(8,saved.getValue().getMaxUsers());
     }
     @Test void standaloneDiscardsHiddenServerCapacity() throws Exception {
         when(portal.requireMember("Bearer member")).thenReturn(42L);
         mvc.perform(post("/license/application/submit").header("Authorization","Bearer member").contentType("application/json").content(body.replace("{", "{\"maxUsers\":12,"))).andExpect(jsonPath("$.code").value(2000));
-        ArgumentCaptor<DtoLicenseApplication> saved = ArgumentCaptor.forClass(DtoLicenseApplication.class);verify(applications).submit(saved.capture());assertNull(saved.getValue().getMaxUsers());
+        ArgumentCaptor<DtoLicenseApplication> saved = ArgumentCaptor.forClass(DtoLicenseApplication.class);verify(applications).submit(saved.capture(), isNull());assertNull(saved.getValue().getMaxUsers());
     }
     @Test void legacyDownloadIsGoneEvenForSignedInMembers() throws Exception {
         when(portal.requireMember("Bearer member")).thenReturn(42L);

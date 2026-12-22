@@ -1,7 +1,7 @@
 import { showRejection } from './licenseRejections.js'
 import { deliveryLabels } from './licenseDelivery.js'
 
-const statuses=['待处理','处理中','已处理','已拒绝']
+const statuses=['待处理','处理中','已处理','已拒绝','已撤回']
 const mailLabels={...deliveryLabels,queued:'待发送'}
 const view={page:1,status:'',startDate:'',endDate:''}
 const el=(tag,text='',className='')=>{const item=document.createElement(tag);item.textContent=text;if(className)item.className=className;return item}
@@ -186,8 +186,8 @@ export async function renderLicenseApplications(content,request,openDelivery){
         state.className=`application-badge application-status-${row.status}`
         state.setAttribute('aria-label',`设置申请 #${row.id} 状态`)
         state.title='人工设置用于进度校正；邮件和文件记录单独保存。'
-        for(const [index,label] of statuses.entries()){const option=el('option',label);option.value=String(index);state.append(option)}
-        state.value=String(row.status);state.disabled=!data.workflowEnabled
+        for(const [index,label] of statuses.entries()){if(index===4&&Number(row.status)!==4)continue;const option=el('option',label);option.value=String(index);state.append(option)}
+        state.value=String(row.status);state.disabled=!data.workflowEnabled||Number(row.status)===4
         state.addEventListener('change',async()=>{
           const next=Number(state.value)
           if(next===3){state.value=String(row.status);await reject(row);return}
@@ -196,7 +196,7 @@ export async function renderLicenseApplications(content,request,openDelivery){
             await request(`/licenses/${row.id}/status`,{method:'POST',body:JSON.stringify({status:next,expectedStatus:Number(row.status)})})
             message.textContent=`申请 #${row.id} 已人工设为${statuses[next]}。已有文件及邮件记录保留。`
             await load()
-          }catch(error){state.value=String(row.status);report(error);await load().catch(report)}finally{state.disabled=!data.workflowEnabled}
+          }catch(error){state.value=String(row.status);report(error);await load().catch(report)}finally{state.disabled=!data.workflowEnabled||Number(row.status)===4}
         })
         const operation=el('div','','license-row-actions')
         operation.append(button('申请详情',()=>showApplication(row),'feedback-detail-link'))
@@ -204,7 +204,7 @@ export async function renderLicenseApplications(content,request,openDelivery){
           if(Number(row.status)===0)operation.append(button('立即通知 FAE',event=>notifyFae(row,event.currentTarget),'feedback-detail-link'))
           operation.append(button('状态记录',()=>showHistory(row),'feedback-detail-link'))
           if(Number(row.status)===3&&row.rejection_reason)operation.append(button('拒绝详情 / 邮件',()=>showRejection(row,request,{refresh:load,report:text=>{message.textContent=text}}),'feedback-detail-link'))
-          else if(!['accepted','sending','unknown'].includes(row.delivery_state))operation.append(button(Number(row.status)===3?'补充拒绝理由':'拒绝申请',()=>reject(row),'license-reject-button'))
+          else if(Number(row.status)!==4&&!['accepted','sending','unknown'].includes(row.delivery_state))operation.append(button(Number(row.status)===3?'补充拒绝理由':'拒绝申请',()=>reject(row),'license-reject-button'))
         }
         const delivery=Number(row.status)===3?(row.rejection_mail_state?`拒绝邮件：${mailLabels[row.rejection_mail_state]||row.rejection_mail_state}`:'历史记录：未保存理由及邮件'):deliveryLabels[row.delivery_state]||'未上传 / 未关联文件'
         const applicationId=el('span',`#${row.id}`,'license-application-id');applicationId.title='与邮件中的申请编号一致'

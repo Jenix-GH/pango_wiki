@@ -3,9 +3,11 @@
 <scroll-view class="license-scroll" scroll-y enhanced show-scrollbar="{{false}}">
   <view class="license-main">
     <view class="license-card">
+      <view wx:if="{{!ready}}" class="form-message">{{error || '正在读取申请…'}}<button bind:tap="openMine">返回我的申请</button></view>
+      <block wx:else>
       <view class="license-heading">
         <text class="license-kicker">软件授权服务</text>
-        <text class="license-title">PDS License 申请</text>
+        <text class="license-title">{{editing ? (editId ? '修改申请' : '重新申请') : 'PDS License 申请'}}</text>
         <text class="license-description">请准确填写软件运行环境和申请人信息，我们将在审核后与您联系。</text>
       </view>
 
@@ -76,7 +78,8 @@
 
       <view wx:if="{{error}}" class="form-message error">{{error}}</view>
       <view wx:if="{{success}}" class="form-message success">{{success}}</view>
-      <button class="submit-button" loading="{{submitting}}" disabled="{{submitting}}" bind:tap="submitApplication">{{submitting ? '提交中…' : loggedIn ? '提交申请' : '登录后提交申请'}}</button>
+      <button class="submit-button" loading="{{submitting}}" disabled="{{submitting}}" bind:tap="submitApplication">{{submitting ? '提交中…' : editing ? (editId ? '保存修改' : '重新提交') : loggedIn ? '提交申请' : '登录后提交申请'}}</button>
+      </block>
     </view>
     <view class="license-bottom-space"></view>
   </view>

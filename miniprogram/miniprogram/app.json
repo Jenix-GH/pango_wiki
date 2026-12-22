@@ -6,6 +6,7 @@
         "pages/reference-viewer/reference-viewer",
         "pages/index/index",
         "pages/my-licenses/my-licenses",
+        "pages/license-edit/license-edit",
         "pages/license-login/license-login"
     ],
     "window": {
