@@ -46,6 +46,7 @@ try {
   }
   if (!healthy) throw new Error('The deployed page/API did not pass the local startup check')
   console.log('Deployed page and authentication API passed the startup check.')
+  console.log('LICENSE_SEND_ENABLED=' + config.LICENSE_SEND_ENABLED)
 } catch (error) {
   console.error(error.code ? 'PM2 or local health check failed; inspect the server logs.' : error.message)
   process.exitCode = 1
