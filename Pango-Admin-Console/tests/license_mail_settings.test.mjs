@@ -78,3 +78,21 @@ test('logo validation rejects executable formats, malformed data, oversized imag
  for(const logo of [{...testLogo,mimeType:'image/svg+xml'},{...testLogo,base64:Buffer.from('<svg onload="bad">').toString('base64')},{...testLogo,base64:'bad!'},{...testLogo,base64:Buffer.alloc(256*1024+1).toString('base64')},{...testLogo,width:0},{...testLogo,width:401}])assert.throws(()=>validateMailLogo(logo))
  assert.equal(validateMailLogo(null),null)
 })
+
+test('shared rejection presets preserve edits, deletion and order and reject stale or invalid saves', async t => {
+  const { readRejectionPresets, saveRejectionPresets } = await import('../licenseRejectionPresets.mjs')
+  const dir = await mkdtemp(join(tmpdir(), 'pango-rejection-presets-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'database.env')
+  const initial = readRejectionPresets(path)
+  const items = [' 新增理由 ', initial.items[2], '第一行\r\n第二行']
+  const edited = saveRejectionPresets(path, { ...initial, items }, 'admin')
+  assert.deepEqual(readRejectionPresets(path).items, ['新增理由', initial.items[2], '第一行\n第二行'])
+  assert.throws(() => saveRejectionPresets(path, initial, 'other'), { statusCode: 409 })
+  for (const invalid of [[' '], ['重复', ' 重复 '], ['x'.repeat(2001)], [123]]) {
+    assert.throws(() => saveRejectionPresets(path, { ...edited, items: invalid }, 'admin'), { statusCode: 400 })
+  }
+  assert.deepEqual(readRejectionPresets(path), edited)
+  saveRejectionPresets(path, { ...edited, items: [] }, 'admin')
+  assert.deepEqual(readRejectionPresets(path).items, [])
+})

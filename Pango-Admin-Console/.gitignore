@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 config/license-mail-settings.json*
 config/.license-mail-settings.key
+config/license-rejection-presets.json*

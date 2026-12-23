@@ -22,6 +22,8 @@ export async function showRejection(row,request,{refresh=async()=>{},report=()=>
         const feedback=el('p','','delivery-message');feedback.setAttribute('role','alert')
         const actions=el('div','','delivery-action-buttons'),save=el('button','保存拒绝理由','export-button');save.type='submit'
         const edit=button('修改拒绝理由',()=>{
+          editor.querySelector('.rejection-presets')?.remove()
+          editor.prepend(rejectionPresets(reason,request))
           reason.value=record.reason;feedback.textContent='';editor.hidden=false;edit.hidden=true
           body.querySelectorAll('button').forEach(item=>{if(!editor.contains(item))item.disabled=true})
           reason.focus()
@@ -110,3 +112,153 @@ export async function showRejection(row,request,{refresh=async()=>{},report=()=>
       }
     }catch(error){body.replaceChildren(el('p',error.message))}
   }
+
+const presetsPath = '/license-delivery/rejection-presets'
+
+export function rejectionPresets(reason, request) {
+  const panel = el('section', '', 'rejection-presets')
+  const header = el('div', '', 'preset-header')
+  const list = el('div', '', 'preset-list')
+  const note = el('p', '读取常用理由中…', 'delivery-message')
+  note.setAttribute('role', 'status')
+  let settings
+  const manage = button('管理选项', () => managePresets(settings, request, render), 'feedback-detail-link')
+  manage.disabled = true
+  const mode = el('select')
+  mode.setAttribute('aria-label', '常用理由填入方式')
+  mode.append(new Option('追加到已有理由', 'append'), new Option('替换已有理由', 'replace'))
+  mode.hidden = true
+  const tools = el('div', '', 'preset-header')
+  tools.append(mode, manage)
+  header.append(el('strong', '常用拒绝理由（可多选）'), tools)
+  panel.append(header, list, note)
+
+  function render(data) {
+    settings = data
+    manage.disabled = false
+    list.replaceChildren()
+    note.textContent = data.items.length ? '' : '暂无常用理由，点击“管理选项”添加。'
+    let original = reason.value
+    mode.hidden = !original.trim()
+    mode.value = 'append'
+    const choices = []
+    function fill() {
+      const selected = choices.filter(choice => choice.checked).map(choice => choice.value)
+      const prefix = mode.value === 'append' ? original.trimEnd() : ''
+      const numbers = [...prefix.matchAll(/^\s*(\d+)[.、．]/gm)]
+      const start = Number(numbers.at(-1)?.[1] || 0)
+      const numbered = selected.map((text, index) => (start + index + 1) + '. ' + text).join('\n')
+      const next = numbered ? [prefix, numbered].filter(Boolean).join('\n') : original
+      if (next.length > reason.maxLength) {
+        note.textContent = '合并后超过 2000 字，请精简理由后再选择。'
+        return false
+      }
+      reason.value = next
+      note.textContent = ''
+      return true
+    }
+    mode.onchange = () => {
+      if (!fill()) mode.value = mode.value === 'append' ? 'replace' : 'append'
+    }
+    for (const item of data.items) {
+      const label = el('label')
+      const input = el('input')
+      input.type = 'checkbox'
+      input.value = item
+      label.append(input, el('span', item))
+      list.append(label)
+      choices.push(input)
+      input.addEventListener('change', () => {
+        if (!fill()) input.checked = !input.checked
+      })
+    }
+    // Manual edits become the base for subsequent selections.
+    reason.oninput = () => {
+      original = reason.value
+      mode.hidden = !original.trim()
+      mode.value = 'append'
+      for (const choice of choices) choice.checked = false
+      note.textContent = ''
+    }
+  }
+
+  request(presetsPath).then(render).catch(error => {
+    note.textContent = '常用理由读取失败，仍可手动填写。' + error.message
+  })
+  return panel
+}
+
+function managePresets(settings, request, onSave) {
+  const { d, body } = dialog('管理常用拒绝理由')
+  const list = el('div', '', 'preset-rows')
+  const feedback = el('p', '', 'delivery-message')
+  feedback.setAttribute('role', 'alert')
+  const actions = el('div', '', 'preset-actions')
+  const fields = []
+  function draw() {
+    list.replaceChildren()
+    fields.forEach((field, index) => {
+      const row = el('div', '', 'preset-row')
+      field.setAttribute('aria-label', '常用理由 ' + (index + 1))
+      const move = offset => {
+        fields.splice(index, 1)
+        fields.splice(index + offset, 0, field)
+        draw()
+        field.focus()
+      }
+      const up = button('上移', () => move(-1), 'secondary')
+      const down = button('下移', () => move(1), 'secondary')
+      up.disabled = index === 0
+      down.disabled = index === fields.length - 1
+      const remove = button('删除', () => {
+        fields.splice(index, 1)
+        draw()
+      }, 'license-reject-button')
+      row.append(el('span', String(index + 1)), field, up, down, remove)
+      list.append(row)
+    })
+  }
+  function createField(value) {
+    const field = el('textarea')
+    field.rows = 2
+    field.maxLength = 2000
+    field.placeholder = '填写可直接发给客户的拒绝理由'
+    field.value = value
+    fields.push(field)
+    return field
+  }
+  settings.items.forEach(createField)
+  draw()
+  const add = button('＋ 新增理由', () => {
+    const field = createField('')
+    draw()
+    field.focus()
+  }, 'secondary')
+  const save = button('保存选项', async () => {
+    const items = fields.map(field => field.value.trim())
+    if (items.includes('')) {
+      feedback.textContent = '请填写或删除空白理由。'
+      fields[items.indexOf('')].focus()
+      return
+    }
+    if (new Set(items).size !== items.length) {
+      feedback.textContent = '常用理由重复，请合并后保存。'
+      return
+    }
+    const controls = [...d.querySelectorAll('button:enabled,textarea:enabled')]
+    controls.forEach(control => control.disabled = true)
+    try {
+      const data = await request(presetsPath, {
+        method: 'POST', body: JSON.stringify({ revision: settings.revision, items })
+      })
+      onSave(data)
+      d.close()
+    } catch (error) {
+      feedback.textContent = error.message
+    } finally {
+      controls.forEach(control => control.disabled = false)
+    }
+  })
+  actions.append(add, save)
+  body.append(el('p', '保存后所有管理员共用此列表。已填写的拒绝理由和历史记录会保留。'), list, feedback, actions)
+}

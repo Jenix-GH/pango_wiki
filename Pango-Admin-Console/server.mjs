@@ -1,3 +1,4 @@
+import { readRejectionPresets, saveRejectionPresets } from './licenseRejectionPresets.mjs'
 import { applicationFiles, uploadApplicationFile } from './licenseApplicationFiles.mjs'
 import { queuedMailPreview, updateRejectionReason } from './licenseQueuedMail.mjs'
 import { listNightlyReports, nightlyReportDetail } from './licenseNightlyReport.mjs'
@@ -557,6 +558,13 @@ async function handleLicenseDelivery(request, response, path, params) {
     return json(response,200,{data:await promise})
   }
   if (!enabled) throw problem('License 自动发放尚未配置，请先执行数据库迁移并启用配置', 503)
+  if (path === '/license-delivery/rejection-presets') {
+    if (request.method === 'GET') return json(response, 200, { data: readRejectionPresets(configPath) })
+    if (request.method === 'POST') {
+      const body = await readLicenseJson(request, 512000)
+      return json(response, 200, { data: saveRejectionPresets(configPath, body, adminUser) })
+    }
+  }
   if(request.method==='POST'&&['/license-delivery/applications/batch-notify-fae/preview','/license-delivery/applications/batch-notify-fae'].includes(path)){
     const body=await readLicenseJson(request)
     const effective=await applySavedMailSettings(config,configPath)
