@@ -202,3 +202,20 @@ select.application-badge { border:1px solid #d5dde7; font:inherit; min-width:92p
 .license-applications .license-contact-address { display:block; min-width:160px; max-width:240px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .license-batch-dialog { width:min(1100px,94vw); }
 .license-batch-dialog table { min-width:800px; }
+
+.rejection-presets { min-width:0; }
+.preset-header,.preset-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.rejection-presets > .preset-header { margin-bottom:9px; }
+.preset-header select { color:#344258; border:1px solid #ccd6e3; border-radius:6px; padding:5px 8px; background:white; }
+.preset-list { max-height:235px; overflow:auto; }
+.preset-list:not(:empty) { border:1px solid #dce4ee; border-radius:8px; }
+.license-reject-form .preset-list label { display:flex; align-items:flex-start; margin:0; padding:9px 12px; line-height:1.55; cursor:pointer; color:#344258; }
+.preset-list label + label { border-top:1px solid #edf1f6; }
+.preset-list label:hover { background:#f6f8fb; }
+.preset-list label:has(:checked) { background:#fdf1f7; color:#941456; }
+.preset-list input { flex:none; margin:3px 2px 0 0; accent-color:#b70f68; }
+.preset-list span { white-space:pre-wrap; overflow-wrap:anywhere; }
+.preset-row { display:grid; grid-template-columns:24px minmax(0,1fr) auto auto auto; gap:10px; align-items:center; margin:10px 0; }
+.preset-row textarea { font:inherit; padding:10px 12px; line-height:1.55; border:1px solid #ccd6e3; border-radius:7px; resize:vertical; }
+.preset-row button:disabled { opacity:.45; cursor:default; }
+.preset-actions { margin-top:18px; }

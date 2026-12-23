@@ -56,10 +56,16 @@ node --check src/main.js
 npm run build
 node scripts/check-admin-deploy.mjs preflight "$process_name" "$target"
 if pm2 describe "$process_name" >/dev/null 2>&1; then had_process=1; fi
-cp -a "$target/config" "$stage/config"
-# The helper backs up the database before adding missing tables and never enables sending.
-node scripts/prepare-license-deploy.mjs --config "$stage/config/database.env" --backup-dir "$db_backup"
 npm prune --omit=dev
+# Read the server settings as late as possible, after installation and build.
+cp -a "$target/config" "$stage/config"
+cp -p "$stage/config/database.env" "$stage/.deploy-database.env"
+node scripts/prepare-license-deploy.mjs --config "$stage/.deploy-database.env" --backup-dir "$db_backup"
+if ! cmp -s "$target/config/database.env" "$stage/config/database.env"; then
+  echo 'Server configuration changed during deployment. Retry with the latest settings.' >&2
+  exit 1
+fi
+mv "$stage/.deploy-database.env" "$stage/config/database.env"
 cd "$parent"
 mv "$target" "$backup"
 switched=1
@@ -73,6 +79,6 @@ fi
 node scripts/check-admin-deploy.mjs health "$process_name" "$target"
 pm2 save
 switched=0
-echo 'Admin console deployed in preparation mode. Email sending remains disabled.'
+echo 'Admin console deployed. Existing automatic sending state preserved.'
 echo "Previous code and config retained: $backup"
 echo 'Do not restore an old database dump or restart old mail jobs without reconciling sent messages.'

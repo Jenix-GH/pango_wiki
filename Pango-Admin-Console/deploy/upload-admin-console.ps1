@@ -133,7 +133,7 @@ try {
   Invoke-CheckedCommand -Command 'scp' -CommandArguments ($scpArguments + @($archivePath, $remoteScriptPath, "${remoteLogin}:/tmp/"))
   Write-Host 'Building and switching the release on the server...' -ForegroundColor Cyan
   Invoke-CheckedCommand -Command 'ssh' -CommandArguments ($sshArguments + @($remoteLogin, "bash -n '$remoteScript' && bash '$remoteScript' '$remotePath' '$pm2ProcessName' '$releaseId'"))
-  Write-Host 'Deployment succeeded in preparation mode. Email sending is disabled; previous code/config backups were retained.' -ForegroundColor Green
+  Write-Host 'Deployment succeeded. Automatic sending state preserved. Previous code/config backups retained.' -ForegroundColor Green
 } finally {
   foreach ($temporaryFile in @($archivePath, $remoteScriptPath)) {
     if ($temporaryFile -and (Test-Path -LiteralPath $temporaryFile -PathType Leaf)) {

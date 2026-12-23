@@ -1,15 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readWorkerConfig } from '../licenseConfig.mjs'
 import { preparationConfig, migrationDefinitions, missingTables } from '../scripts/prepare-license-deploy.mjs'
 
-test('preparation mode replaces duplicate flags while preserving private settings', () => {
-  const original = '# comment\r\nPANGO_DB_PASSWORD="test=only"\r\n LICENSE_SEND_ENABLED = true\r\nLICENSE_SEND_ENABLED=false\r\nLICENSE_DELIVERY_ENABLED=false\r\n'
-  const updated = preparationConfig(original)
-  assert.equal(updated.match(/LICENSE_SEND_ENABLED=/g).length, 1)
-  assert.match(updated, /LICENSE_SEND_ENABLED=false/)
-  assert.match(updated, /LICENSE_DELIVERY_ENABLED=true/)
-  assert.match(updated, /PANGO_DB_PASSWORD="test=only"/)
-  assert.equal(preparationConfig(updated), updated)
+test('deployment preserves the existing worker state, including quoted flags, duplicates and CRLF', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'pango-deploy-flags-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const path = join(directory, 'database.env')
+  const read = () => readWorkerConfig(['--config', path])
+  for (const [flags, expected] of [
+    ['LICENSE_DELIVERY_ENABLED=true\nLICENSE_SEND_ENABLED=true', 'true'],
+    ['LICENSE_DELIVERY_ENABLED="true"\nLICENSE_SEND_ENABLED=false\n LICENSE_SEND_ENABLED = "true"', 'true'],
+    ['LICENSE_DELIVERY_ENABLED=true\nLICENSE_SEND_ENABLED=true\nLICENSE_SEND_ENABLED=false', 'false'],
+    ['LICENSE_DELIVERY_ENABLED=true\nLICENSE_SEND_ENABLED=false', 'false'],
+    ['LICENSE_DELIVERY_ENABLED=false\nLICENSE_SEND_ENABLED=true', 'false'],
+    ['LICENSE_SEND_ENABLED=true', 'false'],
+    ['LICENSE_DELIVERY_ENABLED=true\nLICENSE_SEND_ENABLED=invalid', 'false'],
+    ['# LICENSE_SEND_ENABLED=true', 'false']
+  ]) {
+    const original = ('# comment\nPANGO_DB_PASSWORD="test=only"\n' + flags + '\n').replaceAll('\n', '\r\n')
+    await writeFile(path, original)
+    const updated = preparationConfig(original, read())
+    await writeFile(path, updated)
+    const result = read()
+    assert.equal(result.LICENSE_SEND_ENABLED, expected, flags)
+    assert.equal(result.LICENSE_DELIVERY_ENABLED, 'true')
+    assert.equal(result.PANGO_DB_PASSWORD, 'test=only')
+    assert.equal(updated.match(/^LICENSE_SEND_ENABLED=/gm).length, 1)
+    assert.equal(preparationConfig(updated, result), updated)
+  }
 })
 
 test('only the eleven additive admin tables are eligible; portal ALTER is excluded', async () => {

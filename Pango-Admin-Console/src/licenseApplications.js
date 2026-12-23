@@ -1,4 +1,4 @@
-import { showRejection } from './licenseRejections.js'
+import { showRejection, rejectionPresets } from './licenseRejections.js'
 import { deliveryLabels } from './licenseDelivery.js'
 
 const statuses=['待处理','处理中','已处理','已拒绝','已撤回']
@@ -103,7 +103,7 @@ export async function renderLicenseApplications(content,request,openDelivery){
     const {d,body}=dialog(`拒绝申请 #${row.id}`)
     body.append(el('p',`${row.applicant_name} · ${row.company_name} · ${row.mac_address}`),el('p',`说明邮件将发送至：${row.email}`),el('p','拒绝理由会原文发送给客户。提交后停止此申请的 License 发放，说明邮件进入每晚 20:00 队列。','delivery-warning'))
     const form=el('form','','license-reject-form');const label=el('label','拒绝理由');const reason=document.createElement('textarea');reason.required=true;reason.maxLength=2000;reason.rows=5;reason.setAttribute('aria-label','拒绝理由');reason.placeholder='请填写清晰、适合向客户说明的拒绝原因';label.append(reason)
-    const error=el('p','','delivery-message');error.setAttribute('role','alert');const submit=el('button','确认拒绝并安排邮件','export-button');submit.type='submit';form.append(label,error,submit);body.append(form)
+    const error=el('p','','delivery-message');error.setAttribute('role','alert');const submit=el('button','确认拒绝并安排邮件','export-button');submit.type='submit';form.append(rejectionPresets(reason,request),label,error,submit);body.append(form)
     form.addEventListener('submit',async event=>{
       event.preventDefault();if(!reason.value.trim()){error.textContent='请填写拒绝理由';return}submit.disabled=true
       try{await request(`/licenses/${row.id}/status`,{method:'POST',body:JSON.stringify({status:3,reason:reason.value.trim(),expectedStatus:Number(row.status)})});d.close();message.textContent='已拒绝，说明邮件已加入夜间发送队列。';await load()}catch(err){error.textContent=err.message}finally{submit.disabled=false}

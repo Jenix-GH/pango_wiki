@@ -8,10 +8,11 @@ import { withDeliveryLock } from '../licenseDelivery.mjs'
 
 const migrations = ['20260923_license_delivery.sql', '20260923_license_workflow.sql', '20260924_license_manual_status.sql', '20260928_license_cc.sql', '20261014_license_mail_preview.sql']
 
-export function preparationConfig(text) {
-  // Remove duplicate definitions, including stale true values. Preserve every other setting.
+export function preparationConfig(text, config) {
+  // Match the worker's effective state. Enabling the workflow must not activate a dormant send flag.
+  const sending = config.LICENSE_DELIVERY_ENABLED === 'true' && config.LICENSE_SEND_ENABLED === 'true'
   return text.split(/\r?\n/).filter(line => !/^\s*LICENSE_(DELIVERY|SEND)_ENABLED\s*=/.test(line)).join('\n').trimEnd() +
-    '\nLICENSE_DELIVERY_ENABLED=true\nLICENSE_SEND_ENABLED=false\n'
+    '\nLICENSE_DELIVERY_ENABLED=true\nLICENSE_SEND_ENABLED=' + sending + '\n'
 }
 
 export async function migrationDefinitions() {
@@ -88,7 +89,6 @@ async function main() {
   if (configAt < 0 || !argv[configAt + 1]) throw new Error('--config must name the staged config file')
   const configPath = resolve(argv[configAt + 1])
   const config = readWorkerConfig(['--config', configPath])
-  if (config.LICENSE_SEND_ENABLED === 'true') throw new Error('Automatic sending is already enabled. Pause the new License sender and set LICENSE_SEND_ENABLED=false before this preparation deployment.')
   const pool = workerPool(config)
   try {
     await withDeliveryLock(pool, async db => {
@@ -103,8 +103,8 @@ async function main() {
         await missingTables(db, definitions)
       }
       // Only the staged file changes; the running release keeps its original configuration.
-      await writeFile(configPath, preparationConfig(await readFile(configPath, 'utf8')), { mode: 0o600 })
-      console.log('License workflow ready. Sending remains disabled. No cron, application rows or Java portal columns were changed.')
+      await writeFile(configPath, preparationConfig(await readFile(configPath, 'utf8'), config), { mode: 0o600 })
+      console.log('License workflow ready. Existing automatic sending state preserved.')
     })
   } finally { await pool.end() }
 }

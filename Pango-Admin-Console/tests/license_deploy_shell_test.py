@@ -9,12 +9,12 @@ import uuid
 
 
 class DeploymentTest(unittest.TestCase):
-    def run_deployment(self, scenario):
+    def run_deployment(self, scenario, sending='true'):
         with tempfile.TemporaryDirectory(prefix='pango-deploy-test-') as temporary:
             root = Path(temporary)
             target = root / 'admin'
             (target / 'config').mkdir(parents=True)
-            original_config = 'PANGO_DB_PASSWORD=test-only\nLICENSE_SEND_ENABLED=false\n'
+            original_config = f'PANGO_DB_PASSWORD=test-only\nLICENSE_DELIVERY_ENABLED=true\nLICENSE_SEND_ENABLED={sending}\n'
             (target / 'config/database.env').write_text(original_config)
             (target / 'old-version').write_text('old')
             payload = root / 'payload'
@@ -39,7 +39,10 @@ if name == 'npm' and args == ['run', 'build'] and scenario == 'build-failure': s
 if name == 'node' and args and args[0].endswith('prepare-license-deploy.mjs'):
     if scenario == 'prepare-failure': sys.exit(1)
     config = Path(args[args.index('--config') + 1])
-    config.write_text(config.read_text() + 'LICENSE_DELIVERY_ENABLED=true\\n')
+    if scenario == 'concurrent-change':
+        live = Path(os.environ['DEPLOY_TEST_TARGET']) / 'config/database.env'
+        live.write_text(live.read_text().replace('LICENSE_SEND_ENABLED=true', 'LICENSE_SEND_ENABLED=false'))
+    config.write_text(config.read_text() + '# prepared\\n')
 if name == 'node' and 'health' in args and scenario == 'health-failure': sys.exit(1)
 sys.exit(0)
 '''
@@ -48,7 +51,7 @@ sys.exit(0)
                 path.write_text(fake)
                 path.chmod(0o700)
             env = dict(os.environ, PATH=str(commands) + os.pathsep + os.environ['PATH'],
-                       DEPLOY_TEST_SCENARIO=scenario, DEPLOY_TEST_LOG=str(root / 'commands.log'))
+                       DEPLOY_TEST_TARGET=str(target), DEPLOY_TEST_SCENARIO=scenario, DEPLOY_TEST_LOG=str(root / 'commands.log'))
             script = Path(__file__).resolve().parents[1] / 'deploy/deploy-admin-console.sh'
             result = subprocess.run(['bash', str(script), str(target), 'pango_test', release], env=env, capture_output=True, text=True)
             backup = root / f'.pango-admin-backup-{release}'
@@ -58,10 +61,14 @@ sys.exit(0)
                 self.assertTrue((target / 'new-version').exists())
                 self.assertTrue((backup / 'old-version').exists())
                 self.assertEqual((backup / 'config/database.env').read_text(), original_config)
-                self.assertIn('LICENSE_DELIVERY_ENABLED=true', (target / 'config/database.env').read_text())
+                self.assertEqual((target / 'config/database.env').read_text(), original_config + '# prepared\n')
+                self.assertFalse((target / '.deploy-database.env').exists())
             else:
                 self.assertNotEqual(result.returncode, 0)
                 self.assertTrue((target / 'old-version').exists())
+                if scenario == 'concurrent-change':
+                    original_config = original_config.replace('LICENSE_SEND_ENABLED=true', 'LICENSE_SEND_ENABLED=false')
+                    self.assertIn('configuration changed', result.stderr)
                 self.assertEqual((target / 'config/database.env').read_text(), original_config)
                 self.assertEqual(failed.exists(), scenario == 'health-failure')
             self.assertFalse((root / f'.pango-admin-stage-{release}').exists())
@@ -69,6 +76,12 @@ sys.exit(0)
 
     def test_success_keeps_backup(self):
         self.run_deployment('success')
+
+    def test_disabled_stays_disabled(self):
+        self.run_deployment('success', sending='false')
+
+    def test_concurrent_config_change_stops_switch(self):
+        self.run_deployment('concurrent-change')
 
     def test_health_failure_restores_code_and_config(self):
         self.run_deployment('health-failure')
