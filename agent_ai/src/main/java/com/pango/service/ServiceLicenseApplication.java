@@ -8,7 +8,11 @@ import com.pango.mapper.MapperLicenseApplication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Calendar;
+import com.pango.mapper.MapperLicenseApplication.LicensePeriod;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Date;
 
 @Service
@@ -41,21 +45,9 @@ public class ServiceLicenseApplication extends ServiceImpl<MapperLicenseApplicat
         if (editId != null && editable(application.getUserinfoId(), editId, true).getStatus() != 0) {
             throw new MyException("仅可修改待处理申请");
         }
+        checkPeriods(baseMapper.periods(application.getUserinfoId(), application.getMacAddress(), editId),
+                LocalDateTime.now(ZoneId.of("Asia/Shanghai")));
         Date now = new Date();
-        Calendar cutoff = Calendar.getInstance();
-        cutoff.add(Calendar.YEAR, -3);
-        DtoLicenseApplication conflict = lambdaQuery()
-                .eq(DtoLicenseApplication::getMacAddress, application.getMacAddress())
-                .ne(editId != null, DtoLicenseApplication::getId, editId)
-                .and(q -> q.in(DtoLicenseApplication::getStatus, 0, 1)
-                        .or(r -> r.eq(DtoLicenseApplication::getStatus, 2)
-                                .ge(DtoLicenseApplication::getUptime, cutoff.getTime())))
-                .last("LIMIT 1 FOR UPDATE").one();
-        if (conflict != null) {
-            throw new MyException(conflict.getStatus() == 2
-                    ? "该MAC地址在最近三年内已有通过的申请，不能重复提交"
-                    : "该MAC地址已有待处理或处理中的申请，不能重复提交");
-        }
         application.setId(editId).setStatus(0).setUptime(now);
         if (editId == null) {
             save(application.setDotime(now));
@@ -69,5 +61,20 @@ public class ServiceLicenseApplication extends ServiceImpl<MapperLicenseApplicat
                     .set(application.getContactPerson() == null, DtoLicenseApplication::getContactPerson, null));
         }
         return new DtoLicenseApplication().setId(application.getId()).setStatus(0);
+    }
+
+    static void checkPeriods(List<LicensePeriod> periods, LocalDateTime now) {
+        LocalDateTime latest = null;
+        for (LicensePeriod period : periods) {
+            if (period.getStatus() == 0 || period.getStatus() == 1) {
+                throw new MyException("该MAC地址已有待处理或处理中的申请，不能重复提交");
+            }
+            LocalDateTime expiry = period.getStartsAt().plusYears(period.getDurationYears());
+            if (latest == null || expiry.isAfter(latest)) latest = expiry;
+        }
+        if (latest != null && now.isBefore(latest)) {
+            throw new MyException("该MAC地址已有有效 License，有效期至 "
+                    + latest.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) + "，请到期后重新申请");
+        }
     }
 }
