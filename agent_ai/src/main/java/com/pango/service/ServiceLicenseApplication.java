@@ -58,7 +58,7 @@ public class ServiceLicenseApplication extends ServiceImpl<MapperLicenseApplicat
                     .eq(DtoLicenseApplication::getId, editId)
                     .eq(DtoLicenseApplication::getStatus, 0)
                     .set(application.getMaxUsers() == null, DtoLicenseApplication::getMaxUsers, null)
-                    .set(application.getContactPerson() == null, DtoLicenseApplication::getContactPerson, null));
+                    .set(application.getOrganizationWebsite() == null, DtoLicenseApplication::getOrganizationWebsite, null));
         }
         return new DtoLicenseApplication().setId(application.getId()).setStatus(0);
     }

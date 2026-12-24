@@ -47,7 +47,7 @@ test('guest is sent to login without submitting, and completed fields remain',()
 test('official-submitted yes remains submittable with marker and no client owner id',()=>{
   const {instance:p,calls}=page('license',member)
   p.onLoad(); p.onShow(); p.selectOfficial({detail:{value:'true'}})
-  Object.assign(p.data.form,{softwareVersion:'PDS2022.2',macAddress:'AA-BB-CC-DD-EE-FF',applicantName:'测试',companyName:'公司',email:'user@example.com',phone:'13800000000',address:'地址'})
+  Object.assign(p.data.form,{contactPerson:'王工',contactPhone:'12345',organizationWebsite:'www.test.cn',softwareVersion:'PDS2022.2',macAddress:'AA-BB-CC-DD-EE-FF',applicantName:'测试',companyName:'公司',email:'user@example.com',phone:'13800000000',address:'地址'})
   p.submitApplication(); const request=calls.requests[0]
   assert.equal(request.data.officialSubmitted,true); assert.equal('userinfoId' in request.data,false)
   assert.equal(request.header.Authorization,'Bearer test-only')
@@ -118,12 +118,15 @@ test('License login preserves the same account avatar but never copies it to ano
 test('personal email requires contact; server capacity is numeric and discarded for standalone',()=>{
  const {instance:p,calls}=page('license',member);p.onLoad();p.onShow()
  Object.assign(p.data.form,{softwareVersion:'test',macAddress:'AA-BB-CC-DD-EE-FF',applicantName:'测试',companyName:'公司',email:'user@example.com',phone:'13800000000',address:'地址'})
- p.selectEmailType({detail:{value:'PERSONAL'}});p.submitApplication();assert.equal(calls.requests.length,0);assert.match(p.data.error,/负责人/)
- p.data.form.contactPerson=' 王工 ';p.selectLicenseType({currentTarget:{dataset:{type:'SERVER'}}})
+ p.selectEmailType({detail:{value:'PERSONAL'}});p.submitApplication();assert.equal(calls.requests.length,0);assert.match(p.data.error,/原厂对接人/)
+ p.data.form.contactPerson=' 王工 ';p.submitApplication();assert.match(p.data.error,/对接人联系电话/)
+ p.data.form.contactPhone='12345';p.selectLicenseType({currentTarget:{dataset:{type:'SERVER'}}})
  for(const value of ['', '0','1.5','-1','2147483648']){p.data.form.maxUsers=value;p.submitApplication();assert.equal(calls.requests.length,0)}
  p.data.form.maxUsers='12';p.submitApplication();assert.equal(calls.requests[0].data.maxUsers,12);assert.equal(calls.requests[0].data.contactPerson,'王工')
  calls.requests[0].complete();p.selectLicenseType({currentTarget:{dataset:{type:'STANDALONE'}}});assert.equal(p.data.form.maxUsers,'')
- p.selectEmailType({detail:{value:'ORGANIZATION'}});p.data.form.contactPerson='';p.submitApplication();assert.equal(calls.requests[1].data.maxUsers,null)
+ p.selectEmailType({detail:{value:'ORGANIZATION'}});p.submitApplication();assert.match(p.data.error,/公司或学校官网/)
+ p.data.form.organizationWebsite='www.test.cn';p.submitApplication();assert.equal(calls.requests[1].data.maxUsers,null)
+ assert.equal(calls.requests[1].data.organizationWebsite,'www.test.cn')
 })
 test('registered member keeps server license details with email delivery only',()=>{
  const {instance:p,calls}=page('my-licenses',member);p.onShow()
@@ -142,7 +145,7 @@ test('pending edits preserve the id, rejected applications start a new submissio
     request.success({ data: { code: 2000, data: {
       id: 8, status, userinfoId: 42, operatingSystem: 'Linux', durationYears: 2,
       softwareVersion: 'PDS', macAddress: 'AA-BB-CC-DD-EE-FF', applicantName: 'A',
-      companyName: 'B', email: 'user@example.com', phone: '12345678901', address: 'C',
+      contactPerson: 'A', contactPhone: '12345', organizationWebsite: 'www.test.cn', companyName: 'B', email: 'user@example.com', phone: '12345678901', address: 'C',
     } } })
     assert.equal(p.data.operatingSystemIndex, 1)
     assert.equal(p.data.durationIndex, 1)

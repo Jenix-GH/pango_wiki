@@ -1,6 +1,7 @@
 export {}
 const app = getApp()
 interface LicenseRecord {
+  contactPhone: string | null; organizationWebsite: string | null
   emailType: string | null; contactPerson: string | null; maxUsers: number | null
   id: number; submittedAt: string; operatingSystem: string; softwareVersion: string
   licenseType: string; durationYears: number; macAddress: string; officialSubmitted: boolean | null

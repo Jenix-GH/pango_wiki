@@ -20,7 +20,7 @@ class LicenseApplicationControllerTest {
     private MockMvc mvc;
     private ServiceLicensePortal portal;
     private ServiceLicenseApplication applications;
-    private final String body = "{\"emailType\":\"ORGANIZATION\",\"userinfoId\":999,\"ownerVerified\":false,\"officialSubmitted\":true,\"operatingSystem\":\"Windows\",\"softwareVersion\":\"PDS2022.2\",\"licenseType\":\"STANDALONE\",\"durationYears\":1,\"macAddress\":\"AA-BB-CC-DD-EE-FF\",\"applicantName\":\"测试\",\"companyName\":\"测试公司\",\"email\":\"user@example.com\",\"phone\":\"13800000000\",\"address\":\"测试地址\"}";
+    private final String body = "{\"emailType\":\"ORGANIZATION\",\"contactPerson\":\" 王工 \",\"contactPhone\":\"12345\",\"organizationWebsite\":\"www.school.cn\",\"userinfoId\":999,\"ownerVerified\":false,\"officialSubmitted\":true,\"operatingSystem\":\"Windows\",\"softwareVersion\":\"PDS2022.2\",\"licenseType\":\"STANDALONE\",\"durationYears\":1,\"macAddress\":\"AA-BB-CC-DD-EE-FF\",\"applicantName\":\"测试\",\"companyName\":\"测试公司\",\"email\":\"user@example.com\",\"phone\":\"13800000000\",\"address\":\"测试地址\"}";
     @BeforeEach void setup() {
         portal = mock(ServiceLicensePortal.class); applications = mock(ServiceLicenseApplication.class);
         ControllerLicenseApplication controller = new ControllerLicenseApplication();
@@ -62,14 +62,17 @@ class LicenseApplicationControllerTest {
         when(portal.requireMember("Bearer member")).thenReturn(42L);
         String personal = body.replace("ORGANIZATION", "PERSONAL").replace("example.com", "qq.com");
         String server = body.replace("STANDALONE", "SERVER");
-        for (String invalid : new String[]{personal, server, server.replace("{", "{\"maxUsers\":0,"), server.replace("{", "{\"maxUsers\":1.5,"), body.replace("\"emailType\":\"ORGANIZATION\",", "")}) {
+        for (String invalid : new String[]{personal.replace("王工", ""), personal.replace("12345", ""),
+                body.replace("王工", ""), body.replace("12345", ""), body.replace("www.school.cn", ""), server, server.replace("{", "{\"maxUsers\":0,"), server.replace("{", "{\"maxUsers\":1.5,"), body.replace("\"emailType\":\"ORGANIZATION\",", "")}) {
             mvc.perform(post("/license/application/submit").header("Authorization","Bearer member").contentType("application/json").content(invalid)).andExpect(jsonPath("$.code").value(4001));
         }
         verifyNoInteractions(applications);
-        String valid = personal.replace("STANDALONE", "SERVER").replace("{", "{\"contactPerson\":\" 王工 \",\"maxUsers\":8,");
+        String valid = personal.replace("STANDALONE", "SERVER").replace("{", "{\"maxUsers\":8,");
         mvc.perform(post("/license/application/submit").header("Authorization","Bearer member").contentType("application/json").content(valid)).andExpect(jsonPath("$.code").value(2000));
         ArgumentCaptor<DtoLicenseApplication> saved = ArgumentCaptor.forClass(DtoLicenseApplication.class);
         verify(applications).submit(saved.capture(), isNull());
+        assertNull(saved.getValue().getOrganizationWebsite());
+        assertEquals("12345", saved.getValue().getContactPhone());
         assertEquals("王工",saved.getValue().getContactPerson());assertEquals(8,saved.getValue().getMaxUsers());
     }
     @Test void standaloneDiscardsHiddenServerCapacity() throws Exception {

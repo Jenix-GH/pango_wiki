@@ -28,6 +28,8 @@ public class DtoLicenseApplication {
     private String email;
     private String emailType;
     private String contactPerson;
+    private String contactPhone;
+    private String organizationWebsite;
     @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = LicenseIntegerDeserializer.class)
     private Integer maxUsers;
     private String phone;

@@ -80,8 +80,8 @@ test('FAE HTML tables escape application data and template text without interpre
   const row={id:1,applicant_name:'<img src=x onerror=alert(1)>',company_name:'A&B {{日期}}',address:'第一行\n第二行',official_submitted:0}
   const message=digestMessage([row,{...row,id:2}], [{original_name:'<script>bad</script>',reason:'<b>reason</b>'}],'2026-09-28','fae@example.com')
   assert.equal((message.html.match(/<table /g)||[]).length,1)
-  assert.equal((message.html.match(/<th scope="col"/g)||[]).length,16)
-  assert.equal((message.html.match(/<td /g)||[]).length,32)
+  assert.equal((message.html.match(/<th scope="col"/g)||[]).length,18)
+  assert.equal((message.html.match(/<td /g)||[]).length,36)
   assert.ok(!message.html.includes('<img'));assert.ok(!message.html.includes('<script>'));assert.ok(message.html.includes('&lt;img'))
   assert.ok(message.html.includes('A&amp;B {{日期}}'));assert.ok(message.html.includes('第一行<br>第二行'))
   const custom=applyMailTemplate(message,'digest',{digest:{subject:'待办 {{日期}}',text:'<b>您好</b>\n{{原始正文}}\n谢谢 {{日期}}'}},'2026-09-28')
@@ -138,5 +138,5 @@ test('FAE HTML and CSV include email type contact name and requested server capa
  assert.match(message.text,/邮箱类型：个人邮箱/);assert.match(message.text,/最大支持人数：12/)
  const csv=Buffer.from(message.attachments[0].base64,'base64').toString();assert.ok(csv.includes('王工<script>'))
  assert.ok(message.html.includes('王工&lt;script&gt;'));assert.ok(!message.html.includes('王工<script>'))
- assert.ok(message.html.includes('最大支持人数'));assert.ok(csv.includes('FAE 负责人或渠道商'))
+ assert.ok(message.html.includes('最大支持人数'));assert.ok(csv.includes('原厂对接人或渠道商') && csv.includes('对接人联系电话') && csv.includes('公司或学校官网'))
 })

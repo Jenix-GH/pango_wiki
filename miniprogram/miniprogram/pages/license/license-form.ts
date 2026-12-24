@@ -3,6 +3,8 @@ const app = getApp()
 interface LicenseForm {
   emailType: 'ORGANIZATION' | 'PERSONAL'
   contactPerson: string
+  contactPhone: string
+  organizationWebsite: string
   maxUsers: string
   officialSubmitted: boolean
   operatingSystem: 'Windows' | 'Linux'
@@ -41,6 +43,8 @@ interface StoredUserInfo {
 const emptyForm = (): LicenseForm => ({
   emailType: 'ORGANIZATION',
   contactPerson: '',
+  contactPhone: '',
+  organizationWebsite: '',
   maxUsers: '',
   officialSubmitted: false,
   operatingSystem: 'Windows',
@@ -229,8 +233,12 @@ export function registerLicensePage(editing: boolean) {
         this.setData({ error: '公司或学校邮箱不能使用 QQ 邮箱、Foxmail 或网易个人邮箱，请更换邮箱类型或填写单位邮箱', success: '' })
         return
       }
-      if (form.emailType === 'PERSONAL' && !form.contactPerson.trim()) {
-        this.setData({ error: '请填写 FAE 负责人或渠道商姓名', success: '' }); return
+      const missing = !form.contactPerson.trim() ? '请填写原厂对接人或渠道商'
+        : !form.contactPhone.trim() ? '请填写对接人联系电话'
+        : form.emailType === 'ORGANIZATION' && !form.organizationWebsite.trim() ? '请填写公司或学校官网' : ''
+      if (missing) {
+        this.setData({ error: missing, success: '' })
+        return
       }
       if (form.licenseType === 'SERVER' && (!/^[1-9]\d*$/.test(form.maxUsers) || Number(form.maxUsers) > 2147483647)) {
         this.setData({ error: '最大支持人数必须为有效正整数', success: '' }); return
@@ -244,7 +252,14 @@ export function registerLicensePage(editing: boolean) {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        data: { ...form, contactPerson: form.contactPerson.trim(), maxUsers: form.licenseType === 'SERVER' ? Number(form.maxUsers) : null, macAddress: form.macAddress.toUpperCase() },
+        data: {
+          ...form,
+          contactPerson: form.contactPerson.trim(),
+          contactPhone: form.contactPhone.trim(),
+          organizationWebsite: form.emailType === 'ORGANIZATION' ? form.organizationWebsite.trim() : '',
+          maxUsers: form.licenseType === 'SERVER' ? Number(form.maxUsers) : null,
+          macAddress: form.macAddress.toUpperCase(),
+        },
         success: result => {
           const response = result.data
           if (result.statusCode === 401 || response.code === 401) {

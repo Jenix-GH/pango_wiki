@@ -56,6 +56,8 @@ public class ServiceLicensePortal {
             item.put("licenseType", row.get("license_type"));
             item.put("durationYears", row.get("duration_years"));
             item.put("emailType", row.get("email_type"));
+            item.put("contactPhone", row.get("contact_phone"));
+            item.put("organizationWebsite", row.get("organization_website"));
             item.put("contactPerson", row.get("contact_person"));
             item.put("maxUsers", row.get("max_users"));
             item.put("macAddress", row.get("mac_address"));

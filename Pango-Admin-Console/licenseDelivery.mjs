@@ -99,7 +99,7 @@ export async function setMailCc(pool,kind,id,body,actor){
 export function snapshot(row) {
   const keys=['id','mac_address','email','operating_system','software_version','license_type','duration_years','applicant_name','company_name']
   // Do not invalidate historical snapshots merely because nullable columns were added.
-  for(const key of ['email_type','contact_person','max_users'])if(row[key]!=null&&row[key]!=='')keys.push(key)
+  for(const key of ['email_type','contact_person','max_users','contact_phone','organization_website'])if(row[key]!=null&&row[key]!=='')keys.push(key)
   return JSON.stringify(Object.fromEntries(keys.map(key => [key, String(row[key] ?? '')])))
 }
 export function chinaTime(now = new Date()) {
@@ -356,16 +356,17 @@ function csvCell(value) {
   return `"${text.replaceAll('"','""')}"`
 }
 export function digestMessage(rows, exceptions, date, recipient) {
-  const columns = [['id','申请编号'],['dotime','申请时间'],['applicant_name','申请人'],['company_name','公司或学校'],['operating_system','操作系统'],['software_version','软件版本'],['license_type','授权类型'],['duration_years','使用年限（年）'],['mac_address','MAC 地址'],['email','电子邮箱'],['phone','联系电话'],['address','地址'],['official_submitted','是否已在官网提交'],['email_type','邮箱类型'],['contact_person','FAE 负责人或渠道商'],['max_users','最大支持人数']]
+  const columns = [['id','申请编号'],['dotime','申请时间'],['applicant_name','申请人'],['company_name','公司或学校'],['operating_system','操作系统'],['software_version','软件版本'],['license_type','授权类型'],['duration_years','使用年限（年）'],['mac_address','MAC 地址'],['email','电子邮箱'],['phone','联系电话'],['address','地址'],['official_submitted','是否已在官网提交'],['email_type','邮箱类型'],['contact_person','原厂对接人或渠道商'],['contact_phone','对接人联系电话'],['organization_website','公司或学校官网'],['max_users','最大支持人数']]
   const value=(row,key)=>key==='official_submitted'?(row[key]==null?'未记录':Number(row[key])===1?'是':'否'):key==='email_type'?(row[key]==='PERSONAL'?'个人邮箱':row[key]==='ORGANIZATION'?'公司或学校邮箱':'未填写'):key==='max_users'?(row.license_type==='SERVER'?(row[key]??'未填写'):'不适用'):key==='contact_person'?(row[key]||'未填写'):(row[key]??'')
   const csv = '\ufeff' + [columns.map(([,label]) => csvCell(label)).join(','),...rows.map(row => columns.map(([key])=>csvCell(value(row,key))).join(','))].join('\r\n')
   const details=rows.flatMap(row=>[`#${row.id} | ${row.company_name||''} | ${row.applicant_name||''} | ${row.mac_address||''}`,...columns.map(([key,label])=>`${label}：${value(row,key)}`),''])
   const text = [`待处理 License 申请：${rows.length} 条。这些申请尚未通知 FAE；发送成功后自动转为处理中。`,'',...details,`发放异常：${exceptions.length} 条。`,...exceptions.map(file=>`${file.original_name}：${file.reason}`),'','请登录管理后台处理。'].join('\n')
   const cellStyle='border:1px solid #dbe3ed;padding:10px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;'
-  const widths=[80,135,85,150,80,105,105,90,155,180,115,200,120,130,150,100]
+  const widths=[80,135,85,150,80,105,105,90,155,180,115,200,120,130,150,140,190,100]
+  const tableWidth=widths.reduce((sum,width)=>sum+width,0)
   const tableHead=columns.map(([,label])=>`<th scope="col" style="${cellStyle}background:#eaf0f8;font-weight:600;">${escapeMailHtml(label)}</th>`).join('')
   const tableRows=rows.map((row,index)=>`<tr style="background:${index%2?'#f6f8fb':'#ffffff'};">${columns.map(([key])=>`<td style="${cellStyle}">${mailTextToHtml(value(row,key))||'—'}</td>`).join('')}</tr>`).join('')
-  const tables=`<div style="max-width:100%;overflow-x:auto;margin:16px 0 24px;"><table width="2080" cellspacing="0" cellpadding="0" style="width:2080px;min-width:2080px;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.6;"><colgroup>${widths.map(width=>`<col style="width:${width}px;">`).join('')}</colgroup><thead><tr>${tableHead}</tr></thead><tbody>${tableRows}</tbody></table></div>`
+  const tables=`<div style="max-width:100%;overflow-x:auto;margin:16px 0 24px;"><table width="${tableWidth}" cellspacing="0" cellpadding="0" style="width:${tableWidth}px;min-width:${tableWidth}px;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.6;"><colgroup>${widths.map(width=>`<col style="width:${width}px;">`).join('')}</colgroup><thead><tr>${tableHead}</tr></thead><tbody>${tableRows}</tbody></table></div>`
   const exceptionHtml=exceptions.length?`<ul>${exceptions.map(file=>`<li>${mailTextToHtml(file.original_name)}：${mailTextToHtml(file.reason)}</li>`).join('')}</ul>`:''
   const html=`<div style="font-family:Arial,'Microsoft YaHei',sans-serif;color:#172b4d;font-size:14px;line-height:1.6;width:100%;"><h2 style="font-size:20px;margin:0 0 12px;">Pango License 待处理申请</h2><p>${escapeMailHtml(date)} · 共 ${rows.length} 条申请</p><p>这些申请尚未通知 FAE；发送成功后自动转为处理中。</p>${tables}<p>发放异常：${exceptions.length} 条。</p>${exceptionHtml}<p>请登录管理后台处理。完整申请信息也已附在 CSV 附件中。</p></div>`
   return { to:recipient,subject:`Pango License 待办汇总 ${date}`,text,html,attachments:[{name:`license_applications_${date}.csv`,base64:Buffer.from(csv).toString('base64')}] }

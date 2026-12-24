@@ -79,3 +79,11 @@
 .member-license-mail strong { color:#273b55; font-size:14px; }
 .member-license-mail strong[data-state="sent"] { color:#24684c; }
 .member-license-mail strong[data-state="failed"],.member-license-mail strong[data-state="refused"] { color:#993643; }
+
+.license-contact-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: end; }
+.license-contact-pair label, .license-contact-pair input { min-width: 0; }
+@media (max-width: 640px) {
+  .license-contact-pair { gap: 10px; }
+  .license-contact-pair label { font-size: 13px; }
+  .license-contact-pair input { padding: 0 7px; }
+}

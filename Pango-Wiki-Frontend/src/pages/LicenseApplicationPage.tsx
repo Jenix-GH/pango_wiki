@@ -23,6 +23,8 @@ const createInitialForm = (user: UserInfo | null): LicenseApplicationPayload => 
   officialSubmitted: false,
   emailType: 'ORGANIZATION',
   contactPerson: '',
+  contactPhone: '',
+  organizationWebsite: '',
   maxUsers: null,
   applicantName: '',
   companyName: '',
@@ -111,8 +113,11 @@ function LicenseForm({ source }: { source: string | null }) {
       setError('公司或学校邮箱不能使用 QQ 邮箱、Foxmail 或网易个人邮箱，请更换邮箱类型或填写单位邮箱')
       return
     }
-    if (form.emailType === 'PERSONAL' && !form.contactPerson.trim()) {
-      setError('请填写 FAE 负责人或渠道商姓名')
+    const missing = !form.contactPerson.trim() ? '请填写原厂对接人或渠道商'
+      : !form.contactPhone.trim() ? '请填写对接人联系电话'
+      : form.emailType === 'ORGANIZATION' && !form.organizationWebsite.trim() ? '请填写公司或学校官网' : ''
+    if (missing) {
+      setError(missing)
       return
     }
     if (form.licenseType === 'SERVER' && (!Number.isInteger(form.maxUsers) || !form.maxUsers || form.maxUsers < 1 || form.maxUsers > 2147483647)) {
@@ -124,6 +129,8 @@ function LicenseForm({ source }: { source: string | null }) {
       const response = await api.submitLicenseApplication({
         ...form,
         contactPerson: form.contactPerson.trim(),
+        contactPhone: form.contactPhone.trim(),
+        organizationWebsite: form.emailType === 'ORGANIZATION' ? form.organizationWebsite.trim() : '',
         maxUsers: form.licenseType === 'SERVER' ? form.maxUsers : null,
         macAddress: form.macAddress.toUpperCase(),
       }, mode === 'edit' ? Number(source) : undefined)
@@ -206,10 +213,15 @@ function LicenseForm({ source }: { source: string | null }) {
                     <label><input type="radio" name="emailType" value="ORGANIZATION" checked={form.emailType === 'ORGANIZATION'} onChange={() => update('emailType', 'ORGANIZATION')} />公司或学校邮箱</label>
                     <label><input type="radio" name="emailType" value="PERSONAL" checked={form.emailType === 'PERSONAL'} onChange={() => update('emailType', 'PERSONAL')} />个人邮箱</label>
                   </div>
-                  <p className="license-field-help">使用个人邮箱申请时，须提供 FAE 负责人或渠道商信息，否则将无法通过审核。建议优先使用公司或学校邮箱申请。</p>
                 </div>
                 <label className="full-row"><span>联系邮箱 <span className="license-required">*</span></span><input required type="email" maxLength={200} value={form.email} onChange={(event) => update('email', event.target.value)} placeholder={form.emailType === 'PERSONAL' ? '请输入接收 License 的邮箱地址' : '请输入公司或学校邮箱地址'} /></label>
-                <label className="full-row"><span>FAE 负责人或渠道商{form.emailType === 'PERSONAL' ? <span className="license-required"> *</span> : '（选填）'}</span><input required={form.emailType === 'PERSONAL'} maxLength={100} value={form.contactPerson} onChange={event => update('contactPerson', event.target.value)} placeholder="请输入 FAE 负责人姓名或渠道商名称" /></label>
+                <div className="full-row license-contact-pair">
+                  <label><span>原厂对接人或渠道商 <span className="license-required">*</span></span><input required maxLength={100} value={form.contactPerson} onChange={event => update('contactPerson', event.target.value)} placeholder="姓名或渠道商名称" /></label>
+                  <label><span>对接人联系电话 <span className="license-required">*</span></span><input required type="tel" maxLength={50} value={form.contactPhone} onChange={event => update('contactPhone', event.target.value)} placeholder="请输入联系电话" /></label>
+                </div>
+                {form.emailType === 'ORGANIZATION' && (
+                  <label className="full-row"><span>公司或学校官网 <span className="license-required">*</span></span><input required maxLength={500} value={form.organizationWebsite} onChange={event => update('organizationWebsite', event.target.value)} placeholder="例如 www.example.com" /></label>
+                )}
               </div>
             </fieldset>
             {error ? <div className="license-message error" role="alert">{error}</div> : null}

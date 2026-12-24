@@ -84,10 +84,10 @@ public class ControllerLicenseApplication {
         if ("ORGANIZATION".equals(application.getEmailType()) && isPersonalEmail(email)) {
             throw new MyException("公司或学校邮箱不能使用 QQ 邮箱、Foxmail 或网易个人邮箱，请更换邮箱类型或填写单位邮箱");
         }
-        String contact = application.getContactPerson() == null ? "" : application.getContactPerson().trim();
-        if ("PERSONAL".equals(application.getEmailType())) contact = required(contact, "FAE 负责人或渠道商", 100);
-        if (contact.length() > 100) throw new MyException("FAE 负责人或渠道商长度超过限制");
-        application.setContactPerson(contact.isEmpty() ? null : contact);
+        application.setContactPerson(required(application.getContactPerson(), "原厂对接人或渠道商", 100));
+        application.setContactPhone(required(application.getContactPhone(), "对接人联系电话", 50));
+        application.setOrganizationWebsite("ORGANIZATION".equals(application.getEmailType())
+                ? required(application.getOrganizationWebsite(), "公司或学校官网", 500) : null);
         if ("SERVER".equals(application.getLicenseType())) {
             if (application.getMaxUsers() == null || application.getMaxUsers() < 1) throw new MyException("最大支持人数必须为正整数");
         } else application.setMaxUsers(null);

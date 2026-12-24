@@ -244,6 +244,8 @@ export interface SSECallbacks {
 export interface LicenseApplicationPayload {
   emailType: 'ORGANIZATION' | 'PERSONAL'
   contactPerson: string
+  contactPhone: string
+  organizationWebsite: string
   maxUsers: number | null
   officialSubmitted: boolean
   operatingSystem: 'Windows' | 'Linux'
@@ -260,6 +262,8 @@ export interface LicenseApplicationPayload {
 
 export interface MyLicenseApplication {
   emailType: 'ORGANIZATION' | 'PERSONAL' | null
+  contactPhone: string | null
+  organizationWebsite: string | null
   contactPerson: string | null
   maxUsers: number | null
   id: number
