@@ -13,9 +13,9 @@
       <view class="detail">授权信息：{{item.operatingSystem}} / {{item.licenseType}} / {{item.durationYears}}年</view>
       <view class="detail">官网已提交：{{item.officialLabel}}</view>
       <view class="detail">邮箱类型：{{item.emailType === 'PERSONAL' ? '个人邮箱' : item.emailType === 'ORGANIZATION' ? '公司或学校邮箱' : '未填写'}}</view>
-      <view class="detail">原厂对接人或渠道商：{{item.contactPerson || '未填写'}}</view>
+      <view class="detail">原厂或代理商联系人：{{item.contactPerson || '未填写'}}</view>
       <view wx:if="{{item.licenseType === 'SERVER'}}" class="detail">最大支持人数：{{item.maxUsers || '未填写'}}</view>
-      <view class="detail">对接人联系电话：{{item.contactPhone || '未填写'}}</view>
+      <view class="detail">联系人电话：{{item.contactPhone || '未填写'}}</view>
       <view class="detail" wx:if="{{item.emailType === 'ORGANIZATION'}}">公司或学校官网：{{item.organizationWebsite || '未填写'}}</view>
       <view wx:if="{{item.status === 3}}" class="error">拒绝理由：{{item.rejectionReason || '暂无记录，请联系对接人员'}}</view>
       <view class="actions" wx:if="{{item.status === 0 || item.status === 3}}">

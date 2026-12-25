@@ -73,8 +73,8 @@
         </view>
         <label class="field"><text class="field-label">联系邮箱 <text class="required">*</text></text><input value="{{form.email}}" data-field="email" bindinput="inputField" maxlength="200" placeholder="请输入接收 License 的邮箱地址" /></label>
         <view class="contact-pair">
-          <label class="field"><text class="field-label">原厂对接人或渠道商 <text class="required">*</text></text><input value="{{form.contactPerson}}" data-field="contactPerson" bindinput="inputField" maxlength="100" placeholder="姓名或渠道商名称" /></label>
-          <label class="field"><text class="field-label">对接人联系电话 <text class="required">*</text></text><input value="{{form.contactPhone}}" data-field="contactPhone" bindinput="inputField" maxlength="50" placeholder="请输入联系电话" /></label>
+          <label class="field"><text class="field-label">原厂或代理商联系人 <text class="required">*</text></text><input value="{{form.contactPerson}}" data-field="contactPerson" bindinput="inputField" maxlength="100" placeholder="联系人姓名" /></label>
+          <label class="field"><text class="field-label">联系人电话 <text class="required">*</text></text><input value="{{form.contactPhone}}" data-field="contactPhone" bindinput="inputField" maxlength="50" placeholder="请输入联系电话" /></label>
         </view>
         <label class="field" wx:if="{{form.emailType === 'ORGANIZATION'}}" ><text class="field-label">公司或学校官网 <text class="required">*</text></text><input value="{{form.organizationWebsite}}" data-field="organizationWebsite" bindinput="inputField" maxlength="500" placeholder="例如 www.example.com" /></label>
       </view>

@@ -233,8 +233,8 @@ export function registerLicensePage(editing: boolean) {
         this.setData({ error: '公司或学校邮箱不能使用 QQ 邮箱、Foxmail 或网易个人邮箱，请更换邮箱类型或填写单位邮箱', success: '' })
         return
       }
-      const missing = !form.contactPerson.trim() ? '请填写原厂对接人或渠道商'
-        : !form.contactPhone.trim() ? '请填写对接人联系电话'
+      const missing = !form.contactPerson.trim() ? '请填写原厂或代理商联系人'
+        : !form.contactPhone.trim() ? '请填写联系人电话'
         : form.emailType === 'ORGANIZATION' && !form.organizationWebsite.trim() ? '请填写公司或学校官网' : ''
       if (missing) {
         this.setData({ error: missing, success: '' })
